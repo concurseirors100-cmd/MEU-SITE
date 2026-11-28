@@ -1,0 +1,78 @@
+diff --git a/js/app.js b/js/app.js
+index 0fb52ac..f59970a 100644
+--- a/js/app.js
++++ b/js/app.js
+@@ -2327,6 +2327,7 @@ async function initStudy(){
+   if(typeof perfilLimitarManutencao==='function')fila=await perfilLimitarManutencao(fila,statsMap);
+   fila=await limitarPorAssunto(fila,statsMap);
+   if(typeof varSubstituir==='function')fila=varSubstituir(fila);
++  fila=empurrarAdiadas(fila);   // disciplina pulada há menos de PULAR_DISC_HORAS vai para o fim (28/11)
+   dueQueue=fila;
+   dueIdx=0;updateSessBar();showCard();
+ }
+@@ -2720,10 +2721,39 @@ function pularAtual(){
+   if(q!==real){q.puladaAte=real.puladaAte;q.pulos=real.pulos;}
+   save();
+   dueQueue.splice(dueIdx,1);
++  const disc=disciplinaDaMateria(q.materia);
++  adiarDisciplina(disc);
+   const sub=reposicaoDePulo(q);
+   if(sub)dueQueue.push(sub);
++  dueQueue=[...dueQueue.slice(0,dueIdx),...empurrarAdiadas(dueQueue.slice(dueIdx))];
+   updateSidebar();updateSessBar();showCard();
+-  notify(`⏭ Pulada — volta em ${dias} dias${n?' (pulada '+(n+1)+'x)':''}. Agendamento intacto${sub?'; outra questão entrou na vaga':''}.`,'ok');
++  notify(`⏭ Pulada — volta em ${dias} dias${n?' (pulada '+(n+1)+'x)':''}. ${disc} vai para o fim da fila pelas próximas ${PULAR_DISC_HORAS} h. Agendamento intacto.`,'ok');
++}
++// ===== PULAR ADIA A DISCIPLINA (28/11, pedido do Anderson) =====
++// Pular costuma ser "agora não dá para esta matéria" (ex.: Estatística fora de casa), mas a
++// vaga era reposta por outro assunto da MESMA disciplina e o resto da fila já tinha mais
++// dela — a disciplina só parava de vir quando ele respondia. Agora, ao pular, a disciplina
++// inteira vai para o FIM da fila por PULAR_DISC_HORAS (também nas remontagens da fila), e
++// a vaga é reposta por outra disciplina. Não muda agendamento nem tira nada da fila:
++// se só sobrar ela no fim do dia, ela aparece. Guardado só neste navegador.
++const PULAR_DISC_HORAS=3, CHAVE_DISC_ADIADAS='questia_disc_adiadas';
++function discAdiadas(){
++  let o={};try{o=JSON.parse(localStorage.getItem(CHAVE_DISC_ADIADAS)||'{}')||{};}catch(e){}
++  const agora=Date.now(),s=new Set();
++  Object.entries(o).forEach(([d,ate])=>{if(ate>agora)s.add(d);});
++  return s;
++}
++function adiarDisciplina(disc){
++  let o={};try{o=JSON.parse(localStorage.getItem(CHAVE_DISC_ADIADAS)||'{}')||{};}catch(e){}
++  const agora=Date.now();Object.keys(o).forEach(d=>{if(o[d]<=agora)delete o[d];});
++  o[disc]=agora+PULAR_DISC_HORAS*3600000;
++  try{localStorage.setItem(CHAVE_DISC_ADIADAS,JSON.stringify(o));}catch(e){}
++}
++// Reordena mantendo a ordem relativa: primeiro o que não é de disciplina adiada.
++function empurrarAdiadas(fila){
++  const ad=discAdiadas();if(!ad.size)return fila;
++  const ehAd=x=>ad.has(disciplinaDaMateria(x.materia));
++  return [...fila.filter(x=>!ehAd(x)),...fila.filter(ehAd)];
+ }
+ // Escolhe a questão que ocupa a vaga da pulada: do mesmo tipo (inédita por inédita,
+ // revisão por revisão; erro em aberto na frente), de outro assunto, sem passar do
+@@ -2733,7 +2763,10 @@ function reposicaoDePulo(pulada){
+   const ehNovaQ=x=>!(x.acertos||0)&&!(x.erros||0)&&!(x.reps||0);
+   const kP=chaveAssunto(pulada);
+   const cont=new Map();dueQueue.slice(dueIdx).forEach(x=>{const k=chaveAssunto(x);cont.set(k,(cont.get(k)||0)+1);});
+-  const pool=questions.filter(x=>naSessao(x)&&!naFila.has(x.id)&&chaveAssunto(x)!==kP&&(cont.get(chaveAssunto(x))||0)<LIMITE_ASSUNTO_DIA);
++  const pool0=questions.filter(x=>naSessao(x)&&!naFila.has(x.id)&&chaveAssunto(x)!==kP&&(cont.get(chaveAssunto(x))||0)<LIMITE_ASSUNTO_DIA);
++  // 28/11: a vaga vai para OUTRA disciplina (as adiadas pelo ⏭ ficam de fora, se houver alternativa)
++  const ad=discAdiadas(), fora=x=>ad.has(disciplinaDaMateria(x.materia))||disciplinaDaMateria(x.materia)===disciplinaDaMateria(pulada.materia);
++  const pool=pool0.some(x=>!fora(x))?pool0.filter(x=>!fora(x)):pool0;
+   if(!pool.length)return null;
+   const st=estatisticasPorAssunto();
+   const mesmoTipo=pool.filter(x=>ehNovaQ(x)===ehNovaQ(pulada));
+diff --git a/sw.js b/sw.js
+index 1cb0240..5ff5797 100644
+--- a/sw.js
++++ b/sw.js
+@@ -3,7 +3,7 @@
+ // Estratégia "rede primeiro": com internet, sempre busca a versão nova (assim uma
+ // atualização publicada chega sem precisar limpar nada); sem internet, usa a última
+ // cópia guardada. Os DADOS de estudo não passam por aqui — vivem no IndexedDB.
+-const CACHE = 'questia-v21';
++const CACHE = 'questia-v22';
+ const ESSENCIAIS = [
+   './', './index.html', './css/style.css',
+   './js/caixinhas.js', './js/app.js', './js/lupa.js', './js/variante.js', './js/leiseca.js', './js/perfil.js', './js/calculadora-revisao.js', './js/dashboard.js', './js/formulas.js',

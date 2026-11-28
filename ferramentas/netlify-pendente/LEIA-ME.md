@@ -13,6 +13,7 @@ nunca foram publicados lá. O resto da tabela existe só na branch `cloudflare-p
 | 28/11 | `2026-11-28-erro-condicional.patch` | Erro condicional: 2 irmãs por erro; a original só volta se errar alguma irmã (ou na checagem de 30 dias); 2º erro sai da revisão; irmãs até 30% do dia | Sim (só `js/app.js`, `sw.js`; aplicar depois do patch de 21/11) |
 | 28/11 | `2026-11-28-balanceamento-afo.patch` | Taxa de erro sem "esticar" (multiplicador 0,5×–1,5×); irmãs não contam na cota de inéditas; teto diário por disciplina (2× a fatia, mín. 4); AFO no pré-edital (peso 4) | Sim (`js/app.js`, `js/perfil.js`, `sw.js`; depois do patch de erro condicional). Dados: despausar Economia e reativar as questões de AFO também no navegador da Netlify |
 | 28/11 | `2026-11-28-afo-guia.patch` | Relevância dos assuntos de AFO pelo % de cobrança fiscal do guia de estudo (40% neutro + 60% guia); custos no piso | Sim (`js/app.js`, `sw.js`; depois do patch de balanceamento) |
+| 28/11 | `2026-11-28-pular-disciplina.patch` | ⏭ Pular adia a disciplina inteira por 3 h (vai para o fim da fila, também ao remontar) e a vaga vai para outra disciplina | Sim (`js/app.js`, `sw.js`; depois do patch da AFO pelo guia) |
 
 ## Como aplicar na Netlify
 
