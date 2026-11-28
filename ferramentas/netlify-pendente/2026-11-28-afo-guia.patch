@@ -1,0 +1,72 @@
+diff --git a/js/app.js b/js/app.js
+index b6258e5..0fb52ac 100644
+--- a/js/app.js
++++ b/js/app.js
+@@ -3165,6 +3165,44 @@ function disciplinaDaMateria(materia){
+ // A comparação DENTRO de cada matéria não muda: a transformação é o mesmo fator
+ // constante para todos os subtemas dela. Conferido no banco de 22/09 — a ordem
+ // interna ficou idêntica nas 28 matérias ativas.
++// ===== RELEVÂNCIA DE AFO PELO GUIA DE ESTUDO (28/11, pedido do Anderson) =====
++// O banco de AFO veio de um caderno quase todo de CUSTOS no setor público (170 de 218
++// questões, a maioria CESPE de cargos não fiscais). A fatia medida no banco dizia que
++// custos era o assunto mais cobrado, e ele ia para o topo. Aqui a relevância de AFO vem
++// de fora: % de cobrança por assunto em concursos FISCAIS (CESPE, FCC, FGV, 2015-2022)
++// do Guia de Estudo Regular Fiscal 2.0 (só os números, nada do texto). É um NORTE, não
++// regra: o guia não mostra tendência depois de 2022, então a fatia = 40% neutro + 60% guia.
++// Custos no setor público não está na ementa fiscal de AFO do guia (0%) → fatia mínima,
++// sem sumir (editais como SEFAZ PI 2025 cobraram custos à parte). Assunto que o guia não
++// cobre (contabilidade pública, SIAFI etc.) → peso modesto. A 1ª regra que casar vale.
++const MATERIA_AFO='AFO, Direito Financeiro e Contabilidade Pública';
++const GUIA_AFO_PCT=[
++  [/custo/i,0],
++  [/princ[ií]pios or[cç]ament/i,7],[/cr[ée]ditos (adicionais|ordin)/i,7],
++  [/classifica[cç][aã]o da despesa/i,6],[/est[aá]gios da despesa/i,5],
++  [/natureza da receita/i,5],[/receita.*esfera/i,0.5],[/est[aá]gios da receita/i,1.5],[/d[ií]vida ativa/i,1.5],
++  [/receita.*conceitos gerais|afeta[cç][aã]o patrimonial|extraor[cç]ament/i,2.5],
++  [/mesclados de PPA/i,3],[/^LOA\b|Lei Or[cç]ament[aá]ria Anual/i,5],[/^PPA\b|Plano Plurianual/i,2],[/^LDO\b|Diretrizes Or[cç]ament/i,1.5],
++  [/veda[cç][oõ]es constitucionais|art\. 167/i,3.5],[/classifica[cç][oõ]es do or[cç]amento|tipos de or[cç]amento/i,3],
++  [/natureza jur[ií]dica do or[cç]amento|conceito.*or[cç]amento p[uú]blico/i,0.5],[/ciclo or[cç]ament|processo or[cç]ament/i,2],
++  [/programa[cç][aã]o e descentraliza/i,3],[/d[ií]vida fundada|d[ií]vida flutuante/i,3],[/restos a pagar|\bRAP\b/i,4],
++  [/exerc[ií]cios anteriores|\bDEA\b/i,0.5],[/suprimento de fundos|regime de adiantamento/i,2.5],
++  [/fun[cç][oõ]es de governo|normas gerais de direito financeiro|introdu[cç][aã]o [aà] (AFO|administra)/i,0.5],
++  // LRF (32% no total)
++  [/pessoal|arts\. 18 a 24|seguridade social/i,4],[/transfer[eê]ncias volunt/i,1.5],[/setor privado|arts\. 26 a 28/i,1.5],
++  [/arts\. 1º e 2º da LRF|disposi[cç][oõ]es preliminares.*LRF/i,2],[/arts\. 3º a 10|planejamento.*LRF|execu[cç][aã]o or[cç]ament[aá]ria.*LRF/i,4],
++  [/arts\. 11 a 14|ren[uú]ncia de receita|receita p[uú]blica na LRF/i,2.5],[/arts\. 15 a 17|gera[cç][aã]o de despesa|car[aá]ter continuado/i,1],
++  [/LRF.*d[ií]vida|d[ií]vida.*LRF|endividamento|opera[cç][oõ]es de cr[eé]dito|garantia e contragarantia|arts\. (29|32|40)/i,3.5],
++  [/gest[aã]o patrimonial|arts\. 43 a 47/i,1],[/transpar[eê]ncia|gest[aã]o fiscal|\bRGF\b|\bRREO\b|arts\. (48|52|54|56)/i,4.5],
++  [/disposi[cç][oõ]es finais.*LRF|arts\. 60 a 75/i,1],[/responsabilidade fiscal|\bLRF\b/i,2]
++];
++const GUIA_AFO_MEDIA=2.5, GUIA_AFO_SEM_DADO=1, GUIA_AFO_PESO=0.6;
++function fatiaGuiaAFO(subtema){
++  const s=(subtema||'').trim();
++  const r=GUIA_AFO_PCT.find(([re])=>re.test(s));
++  const pct=r?r[1]:GUIA_AFO_SEM_DADO;
++  return (1-GUIA_AFO_PESO)+GUIA_AFO_PESO*(pct/GUIA_AFO_MEDIA);
++}
+ function estatisticasPorAssunto(){
+   const porAssunto=new Map();   // materia§subtema -> {ac,er,banca}
+   const porMateria=new Map();   // materia -> total de banca real
+@@ -3203,7 +3241,8 @@ function estatisticasPorAssunto(){
+       // 162 assuntos e 614 questões nessa situação, com 1.894 respostas e erros
+       // de até 78% (Recursos, Proc. Civil), 46% (Prazos médios e giro), 45%
+       // (Comandos DDL) — exatamente os assuntos que foram criados PORQUE erravam.
+-      fatiaMateria: (totalMateria>0&&totalDisc>0&&o.banca>0)?(o.banca/totalDisc)*nSubs:1
++      fatiaMateria: materia===MATERIA_AFO?fatiaGuiaAFO(k.slice(materia.length+1))   // AFO: relevância do guia (28/11)
++        :(totalMateria>0&&totalDisc>0&&o.banca>0)?(o.banca/totalDisc)*nSubs:1
+     });
+   });
+   return out;
+diff --git a/sw.js b/sw.js
+index aa37821..1cb0240 100644
+--- a/sw.js
++++ b/sw.js
+@@ -3,7 +3,7 @@
+ // Estratégia "rede primeiro": com internet, sempre busca a versão nova (assim uma
+ // atualização publicada chega sem precisar limpar nada); sem internet, usa a última
+ // cópia guardada. Os DADOS de estudo não passam por aqui — vivem no IndexedDB.
+-const CACHE = 'questia-v20';
++const CACHE = 'questia-v21';
+ const ESSENCIAIS = [
+   './', './index.html', './css/style.css',
+   './js/caixinhas.js', './js/app.js', './js/lupa.js', './js/variante.js', './js/leiseca.js', './js/perfil.js', './js/calculadora-revisao.js', './js/dashboard.js', './js/formulas.js',
