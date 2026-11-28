@@ -1,0 +1,177 @@
+diff --git a/js/app.js b/js/app.js
+index 4a2bcb1..2cdc3a4 100644
+--- a/js/app.js
++++ b/js/app.js
+@@ -1279,7 +1279,7 @@ function renderMateriasPausadas(){
+ // Pulada (⏭, 21/11): fica fora da fila até puladaAte, sem mexer no SM-2 (nextDue,
+ // interval, ef continuam como estavam). Ver pularAtual().
+ function estaPulada(q){return !!(q&&q.puladaAte&&q.puladaAte>today());}
+-function isDue(q){return!q.suspensa&&!q.soIrma&&!materiaPausada(q)&&!estaPulada(q)&&!quantSaiDaRevisao(q)&&(!q.nextDue||q.nextDue<=today());}
++function isDue(q){return!q.suspensa&&!q.soIrma&&!materiaPausada(q)&&!estaPulada(q)&&!foraDaRevisao(q)&&(!q.nextDue||q.nextDue<=today());}
+ function isLeech(q){return(q.erros||0)>=schedCfg().leechLimite;}
+ // Quantos dias a questão está vencida (negativo = ainda não venceu)
+ function diasAtraso(q){
+@@ -1681,7 +1681,9 @@ function naSessao(q){
+ //  Questões com leechLimite erros ou mais ficam fora de 2 e 3 (falta teoria).
+ // Nada disso toca nas inéditas por déficit, no teto da fatia nem na reserva.
+ const QUAL_ERRO_ESPERA=5, QUAL_1ACERTO_ESPACO=4, QUAL_ENTRADA_EXTRA=4, QUAL_IRMA_VALIDADE=5, QUAL_IRMA_RECENTE=3;
+-const QUAL_IRMA_FRACAO=0.20, QUAL_IRMA_MAX=30;
++// 28/11: 20% → 30%. Com 2 irmãs por erro (ERRO_CONDICIONAL) a fatia antiga não dava conta; as irmãs
++// saem da parte de REVISÃO do dia, então isto troca repetidas por inéditas do mesmo assunto.
++const QUAL_IRMA_FRACAO=0.30, QUAL_IRMA_MAX=30;
+ let histResp=null;   // recarregado a cada montagem de fila a partir do registro de respostas
+ const chaveAssunto=q=>(q.materia||'—').trim()+'§'+(q.subtema||'—').trim();
+ function ehLeech(q){return (q.erros||0)>=(schedCfg().leechLimite||3);}
+@@ -1753,6 +1755,39 @@ function ehQuant(q){return !!q&&RE_MATERIA_QUANT.test((q.materia||'').trim());}
+ // gravado nem apagado: tirar esta linha devolve tudo como estava. As irmãs inéditas do
+ // mesmo assunto continuam entrando depois de cada erro.
+ function quantSaiDaRevisao(q){return ehQuant(q)&&(q.erros||0)>0;}
++// ===== ERRO CONDICIONAL: A ORIGINAL SÓ VOLTA SE O ASSUNTO CONTINUAR FRACO (28/11, pedido do Anderson) =====
++// Antes: errou → a própria questão voltava em 5 dias, com 1 irmã no meio. Com dezenas de
++// erros por semana, isso enchia a revisão de questões repetidas (e rever o mesmo enunciado
++// mede lembrança da resposta, não domínio do assunto).
++// Agora, em todas as matérias:
++//  1. Errou → entram IRMAS_POR_ERRO irmãs inéditas do mesmo assunto; a original espera.
++//  2. Acertou as duas irmãs → a original fica dispensada; volta UMA vez, ERRO_DISPENSA_DIAS
++//     depois do erro, só como checagem (e depois segue o SM-2 normal).
++//  3. Errou alguma irmã → a original volta (data normal do SM-2) e a irmã errada gera as
++//     suas próprias irmãs (o assunto continua recebendo questões).
++//  4. Sem as duas irmãs respondidas em IRMA_PRAZO_DIAS, ou sem irmã disponível no assunto,
++//     a original volta normalmente.
++//  5. Errou a original de novo (2º erro) → sai da revisão (falta teoria: Lei seca/Lupa).
++// Tudo é calculado na hora a partir do registro de respostas: nada é gravado nem apagado.
++// Para voltar à regra antiga, ponha ERRO_CONDICIONAL=false.
++// "Acertou a irmã" = qualquer nota acima de Errei (Difícil conta como acerto, como nos contadores).
++const ERRO_CONDICIONAL=true;
++const IRMAS_POR_ERRO=2, IRMA_PRAZO_DIAS=10, ERRO_DISPENSA_DIAS=30;
++// 2º erro (ou mais) e a última resposta foi erro → fora da revisão. Quantitativas já têm a regra delas.
++function erroRepetidoSai(q){return ERRO_CONDICIONAL&&!ehQuant(q)&&(q.erros||0)>=2&&ultimaFoiErro(q);}
++// Situação da questão cuja última resposta foi erro: 'pendente' | 'dispensada' | 'volta' (ou null).
++function estadoDoErro(q){
++  if(!ERRO_CONDICIONAL||!histResp||!histResp.estadoErro)return null;
++  return histResp.estadoErro.get(q.id)||null;
++}
++// Fora da revisão por enquanto: esperando as irmãs, ou dispensada até a checagem de 30 dias.
++function aguardandoIrmas(q){
++  const e=estadoDoErro(q);if(!e)return false;
++  if(e.estado==='pendente')return true;
++  if(e.estado==='dispensada')return today()<e.checagem;
++  return false;
++}
++function foraDaRevisao(q){return quantSaiDaRevisao(q)||erroRepetidoSai(q)||aguardandoIrmas(q);}
+ function esperaMinimaQualidade(q,quality){
+   const teto=schedCfg(q.fonte).tetoDias;
+   if(quality===0)return Math.min(ehQuant(q)?QUANT_ERRO_ESPERA:QUAL_ERRO_ESPERA,teto);
+@@ -1791,6 +1826,53 @@ async function carregarHistResp(){
+   // resposta posterior a OUTRA questão do mesmo assunto. Deriva tudo do registro:
+   // não precisa de estado extra, e vale entre sessões.
+   const dividas=new Map(),janela=Date.now()-QUAL_IRMA_VALIDADE*86400000;
++  const estadoErro=new Map();
++  histResp={ultimaNota,ultimoTs,primeiroTs,dividas,estadoErro};   // já disponível para ultimaFoiErro() abaixo
++  if(ERRO_CONDICIONAL){
++    // Situação de cada questão cuja ÚLTIMA resposta foi erro: olha as próximas
++    // IRMAS_POR_ERRO respostas a OUTRAS questões do mesmo assunto depois do erro.
++    const porAssuntoTodos=new Map();
++    for(const r of L){
++      const q=porId.get(r.qid);
++      const k=q?chaveAssunto(q):((r.materia||'—')+'§'+(r.subtema||'—'));
++      if(!porAssuntoTodos.has(k))porAssuntoTodos.set(k,[]);
++      porAssuntoTodos.get(k).push(r);
++    }
++    // Estoque de irmãs possíveis por assunto (mesmo filtro de escolherIrmas, sem a janela de 3 dias)
++    const estoque=new Map();
++    questions.forEach(q=>{
++      if(q.suspensa||materiaPausada(q)||ultimaFoiErro(q)||quantSaiDaRevisao(q)||ehLeech(q)||consolidadaAteProva(q))return;
++      const k=chaveAssunto(q);estoque.set(k,(estoque.get(k)||0)+1);
++    });
++    const agora=Date.now(),prazo=IRMA_PRAZO_DIAS*86400000;
++    porAssuntoTodos.forEach((lst,k)=>{
++      const ultimoIdx=new Map();lst.forEach((r,i)=>ultimoIdx.set(r.qid,i));
++      ultimoIdx.forEach((i,qid)=>{
++        const e=lst[i];if(e.nota!==0)return;
++        const q=porId.get(qid);if(!q||!ultimaFoiErro(q))return;
++        const depois=[],vistos=new Set();
++        for(let j=i+1;j<lst.length&&depois.length<IRMAS_POR_ERRO;j++){
++          const o=lst[j];if(o.qid===qid||vistos.has(o.qid))continue;
++          vistos.add(o.qid);depois.push(o);
++        }
++        let estado;
++        if(depois.some(o=>o.nota===0))estado='volta';                       // errou uma irmã: assunto ainda fraco
++        else if(depois.length>=IRMAS_POR_ERRO)estado='dispensada';           // acertou as duas
++        else if(agora-e.ts>prazo||!(estoque.get(k)>0))estado='volta';        // prazo vencido ou sem irmã no assunto
++        else estado='pendente';
++        const d=new Date((e.dia||ymd(new Date(e.ts)))+'T12:00:00');d.setDate(d.getDate()+ERRO_DISPENSA_DIAS);
++        estadoErro.set(qid,{estado,ts:e.ts,faltam:Math.max(0,IRMAS_POR_ERRO-depois.length),checagem:ymd(d),assunto:k});
++      });
++    });
++    // Dívida de irmã = erros pendentes; o assunto recebe as irmãs que faltam (no máximo IRMAS_POR_ERRO).
++    estadoErro.forEach((v,qid)=>{
++      if(v.estado!=='pendente')return;
++      const q=porId.get(qid);if(!q||q.suspensa||materiaPausada(q)||ehLeech(q)||erroRepetidoSai(q))return;
++      if(!dividas.has(v.assunto))dividas.set(v.assunto,{n:0,errados:new Set()});
++      const d=dividas.get(v.assunto);d.n=Math.max(d.n,v.faltam);d.errados.add(qid);
++    });
++    return histResp;
++  }
+   recentesPorAssunto.forEach((lst,k)=>{
+     const usados=new Set();
+     for(const e of lst){
+@@ -1802,7 +1884,6 @@ async function carregarHistResp(){
+       const d=dividas.get(k);d.n++;d.errados.add(e.qid);
+     }
+   });
+-  histResp={ultimaNota,ultimoTs,primeiroTs,dividas};
+   return histResp;
+ }
+ function filtroSessao(q){
+@@ -1821,6 +1902,9 @@ function escolherIrmas(limite,statsMap,excluir){
+   const porDisc=new Map();
+   histResp.dividas.forEach((v,k)=>{if(!porAssunto.has(k))return;const d=disciplinaDaMateria(k.split('§')[0]);if(!porDisc.has(d))porDisc.set(d,[]);porDisc.get(d).push(k);});
+   porDisc.forEach(ks=>ks.sort((a,b)=>scoreAssunto(b)-scoreAssunto(a)));
++  // Erro condicional: assunto que ainda deve 2 irmãs ganha uma 2ª volta, depois que
++  // todos os assuntos com dívida já receberam a 1ª (limite de 3 por assunto continua valendo).
++  if(ERRO_CONDICIONAL)porDisc.forEach((ks,d)=>porDisc.set(d,[...ks,...ks.filter(k=>(histResp.dividas.get(k).n||0)>=2)]));
+   const discs=[...porDisc.keys()].sort((a,b)=>scoreAssunto(porDisc.get(b)[0])-scoreAssunto(porDisc.get(a)[0]));
+   const out=[],usados=new Set(excluir||[]);
+   // revezamento: uma volta por disciplina, um assunto por vez
+@@ -2521,7 +2605,8 @@ function updateRatingLabels(q){
+     // "1 ano" não deixa óbvio que a prova é daqui a 44 dias. Vale para qualquer nota —
+     // o Fácil já fazia isso muito antes da nota Dominada existir.
+     const passaDaProva = ateProva!==null && ateProva>0 && d>ateProva;
+-    if(quality===0&&ehQuant(q)){el.textContent='sai da revisão';el.classList.remove('pos-prova');continue;}
++    if(quality===0&&(ehQuant(q)||(ERRO_CONDICIONAL&&(q.erros||0)>=1))){el.textContent='sai da revisão';el.classList.remove('pos-prova');continue;}
++    if(quality===0&&ERRO_CONDICIONAL){el.textContent='só se errar irmã';el.classList.remove('pos-prova');continue;}
+     el.textContent = passaDaProva ? txt+' · depois da prova' : txt;
+     el.classList.toggle('pos-prova',passaDaProva);
+   }
+@@ -2563,6 +2648,8 @@ function rate(quality){
+   const intervalMsg=dias<=0?'hoje':dias===1?'amanhã':`em ${dias} dia${dias>1?'s':''}`;
+   const labels=['✗ Errei','↩ Difícil','✓ Bom','⚡ Fácil','🎓 Dominada'];
+   if(quality===0&&ehQuant(questions[ri]))notify('✗ Errei — esta questão sai da revisão; entra uma irmã inédita do mesmo assunto','interval');
++  else if(quality===0&&erroRepetidoSai(questions[ri]))notify('✗ Errou de novo — esta questão sai da revisão. Provavelmente falta teoria: veja o artigo em 📖 Lei seca ou na Lupa','err');
++  else if(quality===0&&ERRO_CONDICIONAL)notify(`✗ Errei — entram ${IRMAS_POR_ERRO} irmãs do mesmo assunto; esta questão só volta se você errar alguma delas`,'interval');
+   else notify(`${labels[quality]} — próxima revisão ${intervalMsg}`,'interval');
+   // Tempo gasto nesta questão: desconta o tempo em que a aba ficou oculta (trocou de
+   // janela/aba) e limita a 3 minutos — rede de segurança pros casos que a troca de
+@@ -3271,7 +3358,7 @@ async function questoesForcadasPorCobertura(){
+     // pega a questão elegível dessa matéria com o intervalo mais LONGO — é a que
+     // o SM-2 mais "esqueceu" de mandar de volta, então é a mais urgente pra forçar
+     // consolidadas (nunca errou + 2 acertos) não servem para forçar cobertura até a prova
+-    const candidatas=questions.filter(q=>!q.suspensa&&!materiaPausada(q)&&!estaPulada(q)&&!quantSaiDaRevisao(q)&&!consolidadaAteProva(q)&&(q.materia||'').trim()===m);
++    const candidatas=questions.filter(q=>!q.suspensa&&!materiaPausada(q)&&!estaPulada(q)&&!foraDaRevisao(q)&&!consolidadaAteProva(q)&&(q.materia||'').trim()===m);
+     if(!candidatas.length)return;
+     // Escolhe pelo mesmo critério da fila (peso do assunto × taxa de erro × atraso), preferindo quem já venceu.
+     // Antes: maior intervalo = a mais decorada, que o SM-2 tinha adiado de propósito.
+diff --git a/sw.js b/sw.js
+index 1a11252..9a9ca48 100644
+--- a/sw.js
++++ b/sw.js
+@@ -3,7 +3,7 @@
+ // Estratégia "rede primeiro": com internet, sempre busca a versão nova (assim uma
+ // atualização publicada chega sem precisar limpar nada); sem internet, usa a última
+ // cópia guardada. Os DADOS de estudo não passam por aqui — vivem no IndexedDB.
+-const CACHE = 'questia-v18';
++const CACHE = 'questia-v19';
+ const ESSENCIAIS = [
+   './', './index.html', './css/style.css',
+   './js/caixinhas.js', './js/app.js', './js/lupa.js', './js/variante.js', './js/leiseca.js', './js/perfil.js', './js/calculadora-revisao.js', './js/dashboard.js', './js/formulas.js',

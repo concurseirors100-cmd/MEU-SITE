@@ -10,6 +10,7 @@ nunca foram publicados lá. O resto da tabela existe só na branch `cloudflare-p
 | 14/11 | `454963f` | Anotações na Lei seca (usa a função `functions/api/lei-anotacoes.js` e o banco D1 da Cloudflare) | **Não sem adaptar**: a Netlify não tem D1 |
 | 16/11 | `127ddfe` | Sublinhado ⟪ ⟫ das questões de Português | Sim |
 | 21/11 | `2026-11-21-fila-pular-pincel.patch` | Fila de Matemática/Estatística/RL, ordem de Civil/Empresarial, ⏭ Pular sem loop, grifo do pincel preso ao texto | Sim (só `js/app.js`, `js/variante.js`, `index.html`, `sw.js`) |
+| 28/11 | `2026-11-28-erro-condicional.patch` | Erro condicional: 2 irmãs por erro; a original só volta se errar alguma irmã (ou na checagem de 30 dias); 2º erro sai da revisão; irmãs até 30% do dia | Sim (só `js/app.js`, `sw.js`; aplicar depois do patch de 21/11) |
 
 ## Como aplicar na Netlify
 
