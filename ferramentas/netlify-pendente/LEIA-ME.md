@@ -11,6 +11,7 @@ nunca foram publicados lá. O resto da tabela existe só na branch `cloudflare-p
 | 16/11 | `127ddfe` | Sublinhado ⟪ ⟫ das questões de Português | Sim |
 | 21/11 | `2026-11-21-fila-pular-pincel.patch` | Fila de Matemática/Estatística/RL, ordem de Civil/Empresarial, ⏭ Pular sem loop, grifo do pincel preso ao texto | Sim (só `js/app.js`, `js/variante.js`, `index.html`, `sw.js`) |
 | 28/11 | `2026-11-28-erro-condicional.patch` | Erro condicional: 2 irmãs por erro; a original só volta se errar alguma irmã (ou na checagem de 30 dias); 2º erro sai da revisão; irmãs até 30% do dia | Sim (só `js/app.js`, `sw.js`; aplicar depois do patch de 21/11) |
+| 28/11 | `2026-11-28-balanceamento-afo.patch` | Taxa de erro sem "esticar" (multiplicador 0,5×–1,5×); irmãs não contam na cota de inéditas; teto diário por disciplina (2× a fatia, mín. 4); AFO no pré-edital (peso 4) | Sim (`js/app.js`, `js/perfil.js`, `sw.js`; depois do patch de erro condicional). Dados: despausar Economia e reativar as questões de AFO também no navegador da Netlify |
 
 ## Como aplicar na Netlify
 

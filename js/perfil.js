@@ -56,7 +56,7 @@ async function perfilLimitarManutencao(fila,statsMap){
 function perfilTrocar(p){
   if(p===perfilAtivo())return;
   const txt=p==='sefaz'
-    ?'Ativar o perfil PRÉ-EDITAL SEFAZ (FCC)?\n\n• Foco: Direito Tributário + reforma; base: Contabilidade, Português, Economia...\n• Manutenção leve: Auditoria, TI/SQL, Segurança/LGPD (cota semanal + alarme)\n• Matérias fora do perfil (LTM, ZFM, Penal, Processo Civil, Inglês, AFO...) ficam pausadas\n\nNada é apagado nem reagendado. Dá para voltar ao perfil ISS Manaus a qualquer momento.'
+    ?'Ativar o perfil PRÉ-EDITAL SEFAZ (FCC)?\n\n• Foco: Direito Tributário + reforma; base: Contabilidade, Português, Economia...\n• Manutenção leve: Auditoria, TI/SQL, Segurança/LGPD (cota semanal + alarme)\n• Matérias fora do perfil (LTM, ZFM, Penal, Processo Civil, Inglês...) ficam pausadas\n\nNada é apagado nem reagendado. Dá para voltar ao perfil ISS Manaus a qualquer momento.'
     :'Voltar ao perfil ISS MANAUS (edital antigo)?\n\nAs matérias pausadas pelo perfil SEFAZ voltam à fila.';
   if(!confirm(txt))return;
   try{localStorage.setItem(CHAVE_PERFIL,p);}catch(e){notify('Não foi possível salvar o perfil','err');return;}
