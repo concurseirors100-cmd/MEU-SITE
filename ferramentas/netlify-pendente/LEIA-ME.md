@@ -14,6 +14,7 @@ nunca foram publicados lá. O resto da tabela existe só na branch `cloudflare-p
 | 28/11 | `2026-11-28-balanceamento-afo.patch` | Taxa de erro sem "esticar" (multiplicador 0,5×–1,5×); irmãs não contam na cota de inéditas; teto diário por disciplina (2× a fatia, mín. 4); AFO no pré-edital (peso 4) | Sim (`js/app.js`, `js/perfil.js`, `sw.js`; depois do patch de erro condicional). Dados: despausar Economia e reativar as questões de AFO também no navegador da Netlify |
 | 28/11 | `2026-11-28-afo-guia.patch` | Relevância dos assuntos de AFO pelo % de cobrança fiscal do guia de estudo (40% neutro + 60% guia); custos no piso | Sim (`js/app.js`, `sw.js`; depois do patch de balanceamento) |
 | 28/11 | `2026-11-28-pular-disciplina.patch` | ⏭ Pular adia a disciplina inteira por 3 h (vai para o fim da fila, também ao remontar) e a vaga vai para outra disciplina | Sim (`js/app.js`, `sw.js`; depois do patch da AFO pelo guia) |
+| 30/11 | `2026-11-30-distribuicao.patch` | Pesos novos do pré-edital (soma 100; Reforma, Constitucional e Administrativo separados; ICMS/leg. estadual 8); 1 irmã por erro, até 20% do dia inteiro, 1 por assunto/dia, sem irmã em assunto recuperado (3 das 4 últimas certas); erro recente (10 últimas); 1 em 3 inéditas de assunto nunca visto; limite por assunto proporcional (2–3); teto de fatia 3 nas revisões; variantes/IA de reforma como inéditas (1 por original/dia) | Sim (`js/app.js`, `sw.js`; depois do patch do Pular). Dados: despausar "Legislação Tributária dos Estados e do DF" também no navegador da Netlify |
 
 ## Como aplicar na Netlify
 

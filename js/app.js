@@ -1279,7 +1279,24 @@ function renderMateriasPausadas(){
 // Pulada (⏭, 21/11): fica fora da fila até puladaAte, sem mexer no SM-2 (nextDue,
 // interval, ef continuam como estavam). Ver pularAtual().
 function estaPulada(q){return !!(q&&q.puladaAte&&q.puladaAte>today());}
-function isDue(q){return!q.suspensa&&!q.soIrma&&!materiaPausada(q)&&!estaPulada(q)&&!foraDaRevisao(q)&&(!q.nextDue||q.nextDue<=today());}
+// ===== REFORMA: VARIANTES E QUESTÕES DE IA COMO INÉDITAS (30/11, pedido do Anderson) =====
+// As questões do TEC de reforma acabaram (57 de 59 já respondidas). Antes de buscar questões
+// novas, as variantes geradas da lei (que só entravam no lugar de uma revisão) e as questões de
+// IA de reforma passam a contar como INÉDITAS da disciplina Reforma Tributária, no perfil SEFAZ.
+// Limite: uma variante por questão original por dia, e nunca no mesmo dia da original
+// (limitarPorAssunto). Cobrem só as regras das questões originais: questão nova continua
+// necessária para o resto da lei.
+const MATERIA_REFORMA='Reforma Tributária';
+function ehReformaLivre(q){
+  return !!q&&(q.materia||'').trim()===MATERIA_REFORMA&&(q.fonte==='variante'||q.fonte==='ia')&&perfilAtivo()==='sefaz';
+}
+// Inédita para a fila (cota de inéditas por déficit): questão de banca nunca respondida,
+// ou variante/IA de reforma nunca respondida.
+function ehNovaFila(q){
+  if((q.acertos||0)||(q.erros||0)||(q.reps||0))return false;
+  return q.fonte==='tec'||ehReformaLivre(q);
+}
+function isDue(q){return!q.suspensa&&(!q.soIrma||ehReformaLivre(q))&&!materiaPausada(q)&&!estaPulada(q)&&!foraDaRevisao(q)&&(!q.nextDue||q.nextDue<=today());}
 function isLeech(q){return(q.erros||0)>=schedCfg().leechLimite;}
 // Quantos dias a questão está vencida (negativo = ainda não venceu)
 function diasAtraso(q){
@@ -1683,7 +1700,19 @@ function naSessao(q){
 const QUAL_ERRO_ESPERA=5, QUAL_1ACERTO_ESPACO=4, QUAL_ENTRADA_EXTRA=4, QUAL_IRMA_VALIDADE=5, QUAL_IRMA_RECENTE=3;
 // 28/11: 20% → 30%. Com 2 irmãs por erro (ERRO_CONDICIONAL) a fatia antiga não dava conta; as irmãs
 // saem da parte de REVISÃO do dia, então isto troca repetidas por inéditas do mesmo assunto.
-const QUAL_IRMA_FRACAO=0.30, QUAL_IRMA_MAX=30;
+// 30/11 (Anderson): 30% → 20%, e agora contado sobre o DIA INTEIRO (irmãs já respondidas hoje
+// entram na conta). Antes o limite era recalculado a cada remontagem sobre o que sobrava do dia e
+// se acumulava: medido em 30/11, ~28 das 55 respostas do dia foram irmãs.
+const QUAL_IRMA_FRACAO=0.20, QUAL_IRMA_MAX=30;
+const CHAVE_IRMAS_DIA='questia_irmas_dia';
+function lerIrmasDoDia(){try{const v=JSON.parse(localStorage.getItem(CHAVE_IRMAS_DIA)||'null');if(v&&v.dia===today()&&Array.isArray(v.ids))return v;}catch(e){}return{dia:today(),ids:[]};}
+function anotarIrmasDoDia(lst){if(!lst||!lst.length)return;const v=lerIrmasDoDia();const s=new Set(v.ids);lst.forEach(q=>s.add(q.id));v.ids=[...s].slice(-300);try{localStorage.setItem(CHAVE_IRMAS_DIA,JSON.stringify(v));}catch(e){}}
+// Irmãs servidas HOJE que já foram respondidas hoje (as que só passaram pela fila não contam).
+function irmasRespondidasHoje(){
+  if(!histResp)return 0;
+  const ini=new Date(today()+'T00:00:00').getTime();
+  return lerIrmasDoDia().ids.filter(id=>(histResp.ultimoTs.get(id)||0)>=ini).length;
+}
 let histResp=null;   // recarregado a cada montagem de fila a partir do registro de respostas
 // 28/11: irmãs da montagem atual. Irmã (e troca de revisão por irmã, varSubst) é extra puxado
 // pelo ERRO: não conta como "inédita servida" da disciplina. Antes contava, e os erros em ADI
@@ -1777,7 +1806,17 @@ function quantSaiDaRevisao(q){return ehQuant(q)&&(q.erros||0)>0;}
 // Para voltar à regra antiga, ponha ERRO_CONDICIONAL=false.
 // "Acertou a irmã" = qualquer nota acima de Errei (Difícil conta como acerto, como nos contadores).
 const ERRO_CONDICIONAL=true;
-const IRMAS_POR_ERRO=2, IRMA_PRAZO_DIAS=10, ERRO_DISPENSA_DIAS=30;
+// 30/11 (Anderson): 2 → 1 irmã por erro. Com 2 por erro e ~50% de erro no assunto, cada erro
+// gerava em média mais de um erro novo e o assunto não saía da fila (Reescrita, DFC).
+const IRMAS_POR_ERRO=1, IRMA_PRAZO_DIAS=10, ERRO_DISPENSA_DIAS=30;
+// Assunto RECUPERADO: das últimas ASSUNTO_RECUP_N respostas no assunto, ASSUNTO_RECUP_OK ou mais
+// certas. Erro num assunto recuperado não gera irmã: a própria questão volta pelo SM-2 normal.
+// Atende ao pedido de 30/11: "perceber que já acertei a maioria e mostrar outros assuntos".
+const ASSUNTO_RECUP_N=4, ASSUNTO_RECUP_OK=3;
+// Taxa de erro do assunto pelas ÚLTIMAS respostas (registro), não pelo histórico inteiro:
+// melhorar num assunto passa a baixar a prioridade dele. Abaixo de ERRO_RECENTE_MIN respostas
+// no registro, vale o histórico acumulado (como antes).
+const ERRO_RECENTE_N=10, ERRO_RECENTE_MIN=5;
 // 2º erro (ou mais) e a última resposta foi erro → fora da revisão. Quantitativas já têm a regra delas.
 function erroRepetidoSai(q){return ERRO_CONDICIONAL&&!ehQuant(q)&&(q.erros||0)>=2&&ultimaFoiErro(q);}
 // Situação da questão cuja última resposta foi erro: 'pendente' | 'dispensada' | 'volta' (ou null).
@@ -1832,7 +1871,20 @@ async function carregarHistResp(){
   // não precisa de estado extra, e vale entre sessões.
   const dividas=new Map(),janela=Date.now()-QUAL_IRMA_VALIDADE*86400000;
   const estadoErro=new Map();
-  histResp={ultimaNota,ultimoTs,primeiroTs,dividas,estadoErro};   // já disponível para ultimaFoiErro() abaixo
+  // 30/11: por assunto — últimas respostas (erro recente e "recuperado"), respostas de hoje e
+  // assuntos já vistos alguma vez (para a cobertura de assuntos novos nas inéditas).
+  const ultimasPorAssunto=new Map(),hojePorAssunto=new Map(),assuntosVistos=new Set();
+  const iniHoje=new Date(today()+'T00:00:00').getTime();
+  for(const r of L){
+    const q=porId.get(r.qid);
+    const k=q?chaveAssunto(q):((r.materia||'—')+'§'+(r.subtema||'—'));
+    assuntosVistos.add(k);
+    if(!ultimasPorAssunto.has(k))ultimasPorAssunto.set(k,[]);
+    const u=ultimasPorAssunto.get(k);u.push(r.nota);if(u.length>ERRO_RECENTE_N)u.shift();
+    if(r.ts>=iniHoje)hojePorAssunto.set(k,(hojePorAssunto.get(k)||0)+1);
+  }
+  questions.forEach(q=>{if((q.acertos||0)||(q.erros||0)||(q.reps||0))assuntosVistos.add(chaveAssunto(q));});
+  histResp={ultimaNota,ultimoTs,primeiroTs,dividas,estadoErro,ultimasPorAssunto,hojePorAssunto,assuntosVistos};   // já disponível para ultimaFoiErro() abaixo
   if(ERRO_CONDICIONAL){
     // Situação de cada questão cuja ÚLTIMA resposta foi erro: olha as próximas
     // IRMAS_POR_ERRO respostas a OUTRAS questões do mesmo assunto depois do erro.
@@ -1861,7 +1913,8 @@ async function carregarHistResp(){
           vistos.add(o.qid);depois.push(o);
         }
         let estado;
-        if(depois.some(o=>o.nota===0))estado='volta';                       // errou uma irmã: assunto ainda fraco
+        if(assuntoRecuperado(k))estado='volta';                             // 30/11: assunto recuperado → sem irmã, a original segue o SM-2
+        else if(depois.some(o=>o.nota===0))estado='volta';                  // errou uma irmã: assunto ainda fraco
         else if(depois.length>=IRMAS_POR_ERRO)estado='dispensada';           // acertou as duas
         else if(agora-e.ts>prazo||!(estoque.get(k)>0))estado='volta';        // prazo vencido ou sem irmã no assunto
         else estado='pendente';
@@ -1891,13 +1944,18 @@ async function carregarHistResp(){
   });
   return histResp;
 }
+function assuntoRecuperado(k){
+  const u=histResp&&histResp.ultimasPorAssunto&&histResp.ultimasPorAssunto.get(k);
+  if(!u||u.length<ASSUNTO_RECUP_N)return false;
+  return u.slice(-ASSUNTO_RECUP_N).filter(n=>n>0).length>=ASSUNTO_RECUP_OK;
+}
 function filtroSessao(q){
   const fm=estudarFiltroMateria(),fs=estudarFiltroSubtema();
   return (!fm||(q.materia||'').trim()===fm)&&(!fs||(q.subtema||'').trim()===fs);
 }
 function escolherIrmas(limite,statsMap,excluir){
   if(!histResp||!limite||!histResp.dividas.size)return[];
-  const ehNovaTec=q=>(q.fonte==='tec')&&!(q.acertos||0)&&!(q.erros||0)&&!(q.reps||0);
+  const ehNovaTec=ehNovaFila;
   const semResposta=q=>!(q.acertos||0)&&!(q.erros||0)&&!(q.reps||0);
   const recente=Date.now()-QUAL_IRMA_RECENTE*86400000;
   const porAssunto=new Map();
@@ -1905,7 +1963,9 @@ function escolherIrmas(limite,statsMap,excluir){
   // disciplinas com dívida; dentro de cada uma, os assuntos pelo score do assunto
   const scoreAssunto=k=>{const st=statsMap.get(k)||{taxaErro:0.5};return pesoDaMateria(k.split('§')[0])*(0.5+st.taxaErro);};
   const porDisc=new Map();
-  histResp.dividas.forEach((v,k)=>{if(!porAssunto.has(k))return;const d=disciplinaDaMateria(k.split('§')[0]);if(!porDisc.has(d))porDisc.set(d,[]);porDisc.get(d).push(k);});
+  // 30/11: no máximo 1 irmã por assunto no dia — assunto com 2+ respostas hoje (o erro + 1) espera amanhã.
+  const jaHoje=k=>((histResp.hojePorAssunto&&histResp.hojePorAssunto.get(k))||0)>=2;
+  histResp.dividas.forEach((v,k)=>{if(!porAssunto.has(k)||jaHoje(k)||assuntoRecuperado(k))return;const d=disciplinaDaMateria(k.split('§')[0]);if(!porDisc.has(d))porDisc.set(d,[]);porDisc.get(d).push(k);});
   porDisc.forEach(ks=>ks.sort((a,b)=>scoreAssunto(b)-scoreAssunto(a)));
   // Erro condicional: assunto que ainda deve 2 irmãs ganha uma 2ª volta, depois que
   // todos os assuntos com dívida já receberam a 1ª (limite de 3 por assunto continua valendo).
@@ -1978,6 +2038,40 @@ function metaDaDisciplina(disc,ac,er){
   const peso=ed?ed.pts/PESO_MAX_EDITAL:0.4;   // fora do edital: mesmo peso do pesoDaMateria
   return peso*(0.5+taxaErroAjustada(ac||0,er||0));
 }
+// ===== COBERTURA: ASSUNTOS NUNCA VISTOS NAS INÉDITAS (30/11, pedido do Anderson) =====
+// Medido em 30/11: só 24 dos 104 assuntos de Contabilidade já tinham aparecido no site; DFC,
+// DVA e MEP eram 57% de Contabilidade em 14 dias. Dentro de cada disciplina, 1 a cada
+// COBERTURA_CADA inéditas vem de um assunto que você nunca viu (a melhor questão de cada um,
+// na ordem do score — o mapa de provas fiscais da FCC puxa os mais cobrados para a frente).
+const COBERTURA_CADA=3;
+function intercalarNuncaVistos(lista){
+  const vistos=histResp&&histResp.assuntosVistos;if(!vistos||!lista.length)return lista;
+  const nunca=[],ks=new Set();
+  for(const q of lista){const k=chaveAssunto(q);if(!vistos.has(k)&&!ks.has(k)){ks.add(k);nunca.push(q);}}
+  if(!nunca.length)return lista;
+  const idsN=new Set(nunca.map(q=>q.id)),resto=lista.filter(q=>!idsN.has(q.id));
+  const out=[];let i=0,j=0;
+  while(i<resto.length||j<nunca.length){
+    if(out.length%COBERTURA_CADA===COBERTURA_CADA-1&&j<nunca.length)out.push(nunca[j++]);
+    else if(i<resto.length)out.push(resto[i++]);
+    else out.push(nunca[j++]);
+  }
+  return out;
+}
+// 30/11: com os pesos novos e as disciplinas separadas (Reforma, Constitucional, Administrativo,
+// ICMS), a contagem antiga de inéditas por disciplina não serve mais: disciplina nova começaria
+// do zero e levaria quase todas as inéditas por dias (foi o que aconteceu com AFO e Economia em
+// 28/11). Uma vez só, a contagem é redistribuída na proporção das metas novas (mesmo total).
+const DEFICIT_VERSAO=2;
+function migrarContagemNovas(meta){
+  const s=lerServidasNovas();if((s.v||1)>=DEFICIT_VERSAO)return null;
+  const T=Object.values(s.porDisc).reduce((a,x)=>a+(+x||0),0);
+  const W=EDITAL.reduce((a,d)=>a+(meta[d.n]||0),0)||1;
+  const porDisc={};EDITAL.forEach(d=>{if(meta[d.n])porDisc[d.n]=Math.round(T*meta[d.n]/W);});
+  const novo={desde:s.desde,v:DEFICIT_VERSAO,migradoEm:today(),antes:s.porDisc,porDisc};
+  try{localStorage.setItem(chaveDeficitNovas(),JSON.stringify(novo));}catch(e){}
+  return novo;
+}
 function ordenarNovasPorDeficit(arr,statsMap,jaNaFila){
   if(!arr.length)return[];
   const ac={},er={};
@@ -1988,8 +2082,9 @@ function ordenarNovasPorDeficit(arr,statsMap,jaNaFila){
   });
   const porDisc=new Map();
   arr.forEach(q=>{const d=disciplinaDaMateria(q.materia);if(!porDisc.has(d))porDisc.set(d,[]);porDisc.get(d).push(q);});
-  const filas=new Map();porDisc.forEach((lista,d)=>filas.set(d,ordenarFila(lista,statsMap,true)));
+  const filas=new Map();porDisc.forEach((lista,d)=>filas.set(d,intercalarNuncaVistos(ordenarFila(lista,statsMap,true))));
   const meta={};filas.forEach((_,d)=>meta[d]=metaDaDisciplina(d,ac[d],er[d]));
+  if(perfilAtivo()==='sefaz'){const metaTodas={};EDITAL.forEach(d=>metaTodas[d.n]=metaDaDisciplina(d.n,ac[d.n],er[d.n]));migrarContagemNovas(metaTodas);}
   const serv={...lerServidasNovas().porDisc};
   // inéditas que já entraram na fila de hoje por outro caminho contam como servidas,
   // senão a reserva da Prova I escolheria de novo as mesmas disciplinas
@@ -2024,6 +2119,9 @@ function ordenarNovasPorDeficit(arr,statsMap,jaNaFila){
 // cima do edital. Vale SÓ para a fila de inéditas: a ordem das revisões foi
 // calibrada contra os seus erros e continua recebendo o mapa original.
 const TETO_FATIA_NOVAS=2;
+// 30/11: as revisões também ganham teto (mais alto). Sem ele a fatia, que mede o VOLUME do
+// assunto no banco, ia a 6,3 (Reescrita) e 6,0 (DFC) e mantinha os mesmos assuntos no topo.
+const TETO_FATIA_REVISOES=3;
 function statsComTetoFatia(statsMap,teto){
   const out=new Map();
   // Civil/Empresarial (21/11): teto maior, para o assunto mais cobrado pela banca vir antes.
@@ -2268,12 +2366,14 @@ async function initStudy(){
   // primeiras questões do dia, ZERO eram do caderno novo — a primeira só aparecia na
   // posição 60. Por isso as novas de banca ganham uma cota própria do dia, disputada
   // à parte, em vez de competirem no mesmo rodízio.
-  const ehNova=q=>(q.fonte==='tec')&&!(q.acertos||0)&&!(q.erros||0)&&!(q.reps||0);
+  const ehNova=ehNovaFila;
   const statsMap=estatisticasPorAssunto(); // uma vez só por sessão, reaproveitado nas duas listas abaixo
-  // Inéditas usam a fatia COM TETO; revisões seguem com o mapa original, intocado.
+  // Inéditas usam a fatia COM TETO de 2; revisões, teto TETO_FATIA_REVISOES (30/11).
   const restaDia=(cfg.limiteDiario>0&&!ignorarLimite)?Math.max(0,cfg.limiteDiario-respondidasHoje()):null;
-  const limIrmas=restaDia===null?QUAL_IRMA_MAX:Math.min(QUAL_IRMA_MAX,Math.round(restaDia*QUAL_IRMA_FRACAO));
+  // 30/11: limite das irmãs sobre o DIA INTEIRO, descontando as já respondidas hoje.
+  const limIrmas=restaDia===null?QUAL_IRMA_MAX:Math.max(0,Math.min(QUAL_IRMA_MAX,restaDia,Math.round(cfg.limiteDiario*QUAL_IRMA_FRACAO)-irmasRespondidasHoje()));
   const irmas=escolherIrmas(limIrmas,statsMap);
+  anotarIrmasDoDia(irmas);
   const idsIrma=new Set(irmas.map(q=>q.id));
   idsIrmaFila=idsIrma;
   const eleg=elegiveis.filter(q=>!idsIrma.has(q.id));
@@ -2287,7 +2387,7 @@ async function initStudy(){
     novas=novas.filter(q=>!idsL.has(q.id));
   }
   const idsLote=new Set(novasLote.map(q=>q.id));
-  let velhas=ordenarRevisoes(eleg.filter(q=>!ehNova(q)),statsMap);
+  let velhas=ordenarRevisoes(eleg.filter(q=>!ehNova(q)),statsComTetoFatia(statsMap,TETO_FATIA_REVISOES));
   metaEstourada=false;
   let fila;
   if(restaDia!==null){
@@ -2640,7 +2740,7 @@ function rate(quality){
   const ri=questions.findIndex(x=>x.id===q.id);
   if(ri===-1){dueIdx++;showCard();return;}
   ratingLock=true;
-  const eraNova=(questions[ri].fonte==='tec')&&!(questions[ri].acertos||0)&&!(questions[ri].erros||0)&&!(questions[ri].reps||0);
+  const eraNova=ehNovaFila(questions[ri]);
   // espera mínima de qualidade calculada ANTES de acertos/erros mudarem
   const r=aplicarEsperaQualidade(questions[ri],quality,sm2(quality,questions[ri].reps,questions[ri].ef,questions[ri].interval,false,questions[ri].fonte));
   Object.assign(questions[ri],{reps:r.reps,ef:r.ef,interval:r.interval,nextDue:r.nextDue});
@@ -2763,7 +2863,7 @@ function reposicaoDePulo(pulada){
   const ehNovaQ=x=>!(x.acertos||0)&&!(x.erros||0)&&!(x.reps||0);
   const kP=chaveAssunto(pulada);
   const cont=new Map();dueQueue.slice(dueIdx).forEach(x=>{const k=chaveAssunto(x);cont.set(k,(cont.get(k)||0)+1);});
-  const pool0=questions.filter(x=>naSessao(x)&&!naFila.has(x.id)&&chaveAssunto(x)!==kP&&(cont.get(chaveAssunto(x))||0)<LIMITE_ASSUNTO_DIA);
+  const pool0=questions.filter(x=>naSessao(x)&&!naFila.has(x.id)&&chaveAssunto(x)!==kP&&(cont.get(chaveAssunto(x))||0)<limiteAssuntoDia(x));
   // 28/11: a vaga vai para OUTRA disciplina (as adiadas pelo ⏭ ficam de fora, se houver alternativa)
   const ad=discAdiadas(), fora=x=>ad.has(disciplinaDaMateria(x.materia))||disciplinaDaMateria(x.materia)===disciplinaDaMateria(pulada.materia);
   const pool=pool0.some(x=>!fora(x))?pool0.filter(x=>!fora(x)):pool0;
@@ -2781,7 +2881,19 @@ function reposicaoDePulo(pulada){
 // Pagamentos várias vezes). Teto de LIMITE_ASSUNTO_DIA questões por assunto
 // (matéria§subtema) por dia, contando as já respondidas hoje. O excedente não é
 // reagendado: continua vencido e entra nos próximos dias; a vaga vai para outro assunto.
-const LIMITE_ASSUNTO_DIA=3;
+const LIMITE_ASSUNTO_DIA=3, LIMITE_ASSUNTO_MIN=2;
+// 30/11 (Anderson): o limite passa a ser proporcional à disciplina — o mesmo assunto ocupa no
+// máximo 1/3 das vagas diárias que a disciplina tem pelo peso (mínimo 2, máximo 3). Português
+// (10 de 100 pts, ~6 por dia) → 2 por assunto; antes, com 3, Reescrita levava metade ou tudo.
+// Mínimo 2 (e não 1): com 1, Reforma e Economia perdiam metade das vagas por falta de assunto.
+function limiteAssuntoDia(q){
+  const base=schedCfg().limiteDiario;if(!(base>0))return LIMITE_ASSUNTO_DIA;
+  const d=EDITAL.find(e=>e.m.includes((q.materia||'').trim()));if(!d)return LIMITE_ASSUNTO_DIA;
+  const tot=EDITAL.reduce((a,e)=>a+e.pts,0)||1;
+  return Math.max(LIMITE_ASSUNTO_MIN,Math.min(LIMITE_ASSUNTO_DIA,Math.round(base*d.pts/tot/3)));
+}
+// Questão "raiz": a original de uma variante, ou a própria questão. Uma raiz por dia (30/11).
+function raizDaQuestao(q){return (q&&q.varDe!==undefined&&q.varDe!==null)?q.varDe:q.id;}
 // ===== TETO DIÁRIO POR DISCIPLINA (28/11, pedido do Anderson) =====
 // Nenhuma disciplina passa de TETO_DISC_FATOR × a sua fatia do edital no dia (mínimo
 // TETO_DISC_MIN), contando o que já foi respondido hoje e tudo o que entra na fila:
@@ -2802,13 +2914,15 @@ async function limitarPorAssunto(fila,statsMap){
   const inicio=new Date(today()+'T00:00:00').getTime();
   const hoje=idbOk?await lerLog(inicio):[];
   const porId=new Map(questions.map(q=>[q.id,q]));
-  const cont=new Map(),contD=new Map(),teto=tetoPorDisciplina();
+  const cont=new Map(),contD=new Map(),teto=tetoPorDisciplina(),raizes=new Set();
   const discDe=q=>disciplinaDaMateria(q.materia);
   hoje.forEach(r=>{const q=porId.get(r.qid);const k=q?chaveAssunto(q):((r.materia||'—')+'§'+(r.subtema||'—'));cont.set(k,(cont.get(k)||0)+1);
-    const d=disciplinaDaMateria(q?q.materia:r.materia);contD.set(d,(contD.get(d)||0)+1);});
+    const d=disciplinaDaMateria(q?q.materia:r.materia);contD.set(d,(contD.get(d)||0)+1);if(q)raizes.add(raizDaQuestao(q));});
   const cabeD=q=>{if(!teto)return true;const t=teto.get(discDe(q));return t===undefined||(contD.get(discDe(q))||0)<t;};
-  const cabe=q=>(cont.get(chaveAssunto(q))||0)<LIMITE_ASSUNTO_DIA&&cabeD(q);
-  const conta=q=>{const k=chaveAssunto(q);cont.set(k,(cont.get(k)||0)+1);const d=discDe(q);contD.set(d,(contD.get(d)||0)+1);};
+  // 30/11: uma vez por "raiz" no dia — variante não entra se a original (ou outra variante dela) já apareceu hoje
+  const cabeR=q=>!raizes.has(raizDaQuestao(q));
+  const cabe=q=>(cont.get(chaveAssunto(q))||0)<limiteAssuntoDia(q)&&cabeD(q)&&cabeR(q);
+  const conta=q=>{const k=chaveAssunto(q);cont.set(k,(cont.get(k)||0)+1);const d=discDe(q);contD.set(d,(contD.get(d)||0)+1);raizes.add(raizDaQuestao(q));};
   let cortadas=0;const out=[];
   for(const q of fila){if(cabe(q)){out.push(q);conta(q);}else cortadas++;}
   if(cortadas){
@@ -2816,10 +2930,14 @@ async function limitarPorAssunto(fila,statsMap){
     const ehMan=q=>perfilAtivo()==='sefaz'&&!!(EDITAL.find(d=>d.m.includes((q.materia||'').trim()))||{}).man; // manutenção tem cota própria
     // Reposição: primeiro as INÉDITAS de banca na ordem do déficit (para não trocar a vaga
     // cortada por uma repetida), depois as revisões.
-    const ehNova=q=>(q.fonte==='tec')&&!(q.acertos||0)&&!(q.erros||0)&&!(q.reps||0);
+    const ehNova=ehNovaFila;
     const cand=questions.filter(q=>naSessao(q)&&!naFila.has(q.id)&&!ehMan(q)&&!idsIrmaFila.has(q.id));
     const sm=statsMap||estatisticasPorAssunto();
-    const pool=[...ordenarNovasPorDeficit(cand.filter(ehNova),statsComTetoFatia(sm,TETO_FATIA_NOVAS)),...ordenarRevisoes(cand.filter(q=>!ehNova(q)),sm)];
+    // 30/11: as inéditas que já ficaram na fila contam no déficit da reposição. Sem isto a reposição
+    // recomeçava a conta do zero e as vagas cortadas iam quase todas para as disciplinas do topo
+    // (medido: Tributário saía com 15 inéditas no dia em vez de ~10).
+    const jaNaFila={};out.filter(ehNova).forEach(q=>{const d=discDe(q);jaNaFila[d]=(jaNaFila[d]||0)+1;});
+    const pool=[...ordenarNovasPorDeficit(cand.filter(ehNova),statsComTetoFatia(sm,TETO_FATIA_NOVAS),jaNaFila),...ordenarRevisoes(cand.filter(q=>!ehNova(q)),statsComTetoFatia(sm,TETO_FATIA_REVISOES))];
     for(const q of pool){if(!cortadas)break;if(!cabe(q))continue;out.push(q);conta(q);cortadas--;}
   }
   return out;
@@ -3021,22 +3139,29 @@ const EDITAL=[{"n":"Legislação Tributária Municipal","p":"I","pts":20,"sR":14
 const CHAVE_PERFIL='questia_perfil';
 let PERFIL_ATUAL=null;
 function perfilAtivo(){if(PERFIL_ATUAL===null){try{PERFIL_ATUAL=localStorage.getItem(CHAVE_PERFIL)||'manaus';}catch(e){PERFIL_ATUAL='manaus';}}return PERFIL_ATUAL;}
+// 30/11 (Anderson aceitou): pesos refeitos (soma 100). O 30 de Tributário era um reforço pelo
+// déficit, 3× o que as provas cobram: nas 16 provas SEFAZ (auditor/fiscal) FCC do banco, Dir.
+// Tributário ≈ 9%, Leg. estadual 13%, Contabilidade 12%, Português 7%. Tributário + Reforma
+// ficam com 23% (ainda o dobro da prova, pelo déficit). Reforma e Const./Adm. viram disciplinas
+// próprias (cada uma com a sua cota de inéditas). Leg. estadual volta como "ICMS e legislação
+// estadual (estilo FCC)": a FCC repete os temas de ICMS entre estados (garimpo, nov/2026).
 const EDITAL_SEFAZ=[
- {"n":"Direito Tributário e Reforma Tributária","p":"II","pts":30,"foco":true,"sR":0,"sA":0,"m":["Direito Tributário","Reforma Tributária"]},
- {"n":"Contabilidade","p":"II","pts":12,"sR":0,"sA":0,"m":["Contabilidade Geral","Contabilidade","Contabilidade de Custos"]},
- {"n":"Legislação Tributária Federal","p":"II","pts":5,"foco":true,"sR":0,"sA":0,"m":["Legislação Tributária Federal"]},
- {"n":"Legislação estadual de outros estados (estilo FCC)","p":"II","pts":2,"sR":0,"sA":0,"m":["Legislação Tributária dos Estados e do Distrito Federal"]},
- {"n":"TI, Banco de Dados e SQL","p":"II","pts":3,"man":true,"sR":0,"sA":0,"m":["TI - Banco de Dados","Banco de Dados","TI - Ciência de Dados e Inteligência Artificial","Informática"]},
+ {"n":"Direito Tributário","p":"II","pts":16,"foco":true,"sR":0,"sA":0,"m":["Direito Tributário"]},
+ {"n":"Reforma Tributária","p":"II","pts":7,"foco":true,"sR":0,"sA":0,"m":["Reforma Tributária"]},
+ {"n":"Contabilidade","p":"II","pts":15,"sR":0,"sA":0,"m":["Contabilidade Geral","Contabilidade","Contabilidade de Custos"]},
+ {"n":"ICMS e legislação estadual (estilo FCC)","p":"II","pts":8,"sR":0,"sA":0,"m":["Legislação Tributária dos Estados e do Distrito Federal"]},
+ {"n":"Legislação Tributária Federal","p":"II","pts":4,"foco":true,"sR":0,"sA":0,"m":["Legislação Tributária Federal"]},
+ {"n":"TI, Banco de Dados e SQL","p":"II","pts":4,"man":true,"sR":0,"sA":0,"m":["TI - Banco de Dados","Banco de Dados","TI - Ciência de Dados e Inteligência Artificial","Informática"]},
  {"n":"Segurança da Informação e LGPD","p":"II","pts":2,"man":true,"sR":0,"sA":0,"m":["TI - Segurança da Informação","Segurança da Informação","LGPD","Governança de Dados","Direito Digital"]},
- {"n":"Língua Portuguesa","p":"I","pts":8,"sR":0,"sA":0,"m":["Língua Portuguesa (Português)"]},
- {"n":"Economia e Finanças Públicas","p":"I","pts":6,"sR":0,"sA":0,"m":["Economia e Finanças Públicas"]},
+ {"n":"Língua Portuguesa","p":"I","pts":10,"sR":0,"sA":0,"m":["Língua Portuguesa (Português)"]},
+ {"n":"Economia e Finanças Públicas","p":"I","pts":7,"sR":0,"sA":0,"m":["Economia e Finanças Públicas"]},
  // 28/11 (Anderson): AFO volta ao pré-edital — ementa da Receita Federal (Economia e Finanças Públicas com tópicos de AFO) e Agente de Tributos da SEFAZ-BA.
  {"n":"AFO, Direito Financeiro e Contabilidade Pública","p":"I","pts":4,"sR":0,"sA":0,"m":["AFO, Direito Financeiro e Contabilidade Pública"]},
- {"n":"Direito Constitucional e Administrativo","p":"I","pts":6,"sR":0,"sA":0,"m":["Direito Constitucional (CF/1988 e Doutrina)","Direito Constitucional","Direito Administrativo (Doutrina e Leis Federais)","Direito Administrativo"]},
- {"n":"Matemática Financeira, Estatística e Raciocínio Lógico","p":"I","pts":5,"sR":0,"sA":0,"m":["Matemática Financeira","Estatística","Raciocínio Lógico","Matemática"]},
- {"n":"Administração Geral e Pública","p":"I","pts":2,"sR":0,"sA":0,"m":["Administração Geral e Pública"]},
- {"n":"Direito Civil e Empresarial","p":"I","pts":2,"sR":0,"sA":0,"m":["Direito Civil","Direito Empresarial (Comercial)"]},
- {"n":"Auditoria","p":"I","pts":3,"man":true,"sR":0,"sA":0,"m":["Auditoria Privada","Auditoria Governamental e Controle"]}
+ {"n":"Direito Constitucional","p":"I","pts":4,"sR":0,"sA":0,"m":["Direito Constitucional (CF/1988 e Doutrina)","Direito Constitucional"]},
+ {"n":"Direito Administrativo","p":"I","pts":4,"sR":0,"sA":0,"m":["Direito Administrativo (Doutrina e Leis Federais)","Direito Administrativo"]},
+ {"n":"Matemática Financeira, Estatística e Raciocínio Lógico","p":"I","pts":7,"sR":0,"sA":0,"m":["Matemática Financeira","Estatística","Raciocínio Lógico","Matemática"]},
+ {"n":"Direito Civil e Empresarial","p":"I","pts":4,"sR":0,"sA":0,"m":["Direito Civil","Direito Empresarial (Comercial)"]},
+ {"n":"Auditoria","p":"I","pts":4,"man":true,"sR":0,"sA":0,"m":["Auditoria Privada","Auditoria Governamental e Controle"]}
 ];
 if(perfilAtivo()==='sefaz')EDITAL.splice(0,EDITAL.length,...EDITAL_SEFAZ);
 const META_PADRAO={alvo:0.80,pisoProva:0.60};
@@ -3263,8 +3388,12 @@ function estatisticasPorAssunto(){
     const disc=disciplinaDaMateria(materia);
     const totalDisc=porDisciplina.get(disc)||0;
     const nSubs=(subsDaDisciplina.has(disc)?subsDaDisciplina.get(disc).size:0)||1;
+    // 30/11: erro RECENTE do assunto (últimas ERRO_RECENTE_N respostas do registro), quando houver
+    // pelo menos ERRO_RECENTE_MIN; senão o histórico acumulado, como antes.
+    const u=(typeof histResp!=='undefined'&&histResp&&histResp.ultimasPorAssunto)?histResp.ultimasPorAssunto.get(k):null;
+    const rec=u&&u.length>=ERRO_RECENTE_MIN?{ac:u.filter(n=>n>0).length,er:u.filter(n=>n===0).length}:null;
     out.set(k,{
-      taxaErro: taxaErroAjustada(o.ac,o.er),
+      taxaErro: rec?taxaErroAjustada(rec.ac,rec.er):taxaErroAjustada(o.ac,o.er),
       // Sem banca, a fatia é NEUTRA (1 = subtema médio da disciplina), nunca 0.
       // Zero seria a afirmação "a banca nunca cobra isto" — e o que existe é
       // AUSÊNCIA DE EVIDÊNCIA, não evidência de ausência. A diferença não é
@@ -3374,9 +3503,25 @@ const BONUS_REFORMA_ADM=1.3;
 const RE_REFORMA_ADM=/Comit[êe] Gestor|CGIBS|Avalia[çc][ãa]o [Qq]uinquenal|Compensa[çc][ãa]o de Eventual Redu|[Tt]ransi[çc][ãa]o|Fundo|Harmoniza[çc][ãa]o|[Ff]iscaliza[çc][ãa]o|Normas Processuais|Literalidade|Contexto temporal|compras governamentais|turista|Concursos de Progn|Arranjos de Pagamento|Operacionaliza[çc][ãa]o|Temas correlatos/;
 const RE_REFORMA_ZFM=/ZFM|Zona Franca|\bALCs?\b|[ÁA]reas? de Livre Com/;
 function ehReformaAdministrativa(q){const s=q.subtema||'';return RE_REFORMA_ADM.test(s)&&!RE_REFORMA_ZFM.test(s);}
+// ===== ICMS E LEGISLAÇÃO ESTADUAL (30/11) =====
+// A matéria "Legislação Tributária dos Estados e do DF" do banco é a lei de OUTROS estados (239
+// assuntos: RICMS de SP, SC, MA, SE..., mas também taxas, IPVA, processo administrativo e regimentos).
+// Antes do edital, o que se transfere para a prova do seu estado é o ICMS (a FCC repete os temas
+// entre estados: não incidência, local da operação, alíquotas/DIFAL, crédito, apuração, prazos).
+// ICMS/RICMS ×1,25; processo administrativo, regimentos, taxas e organização ×0,6; o resto neutro.
+const MATERIA_LEG_ESTADOS='Legislação Tributária dos Estados e do Distrito Federal';
+const RE_LEGEST_ICMS=/ICMS|RICMS|Do Imposto|C[aá]lculo do Imposto|Obriga[cç][aã]o Principal|Substitui[cç][aã]o Tribut|Diferimento|Antecipa[cç][aã]o|N[aã]o[- ]Cumulatividade|Cr[eé]dito do Imposto/i;
+const RE_LEGEST_LOCAL=/Processo Administrativo|Regimento|\bTaxas?\b|Organiza[cç][aã]o|Estatuto|Carreira|Conselho|Tribunal Administrativo|Contencioso/i;
+function fatorLegEstadual(q){
+  if((q.materia||'').trim()!==MATERIA_LEG_ESTADOS)return 1;
+  const s=q.subtema||'';
+  if(RE_LEGEST_LOCAL.test(s))return 0.6;
+  if(RE_LEGEST_ICMS.test(s))return 1.25;
+  return 1;
+}
 function bonusTendencia(q){
   const ref=ehReformaTributaria(q)?(ehReformaAdministrativa(q)?BONUS_REFORMA_ADM:BONUS_REFORMA):1;
-  return (ehProvaFiscalRecente(q)?BONUS_PROVA_FISCAL_RECENTE:1)*ref*fatorAssuntoFiscal(q);
+  return (ehProvaFiscalRecente(q)?BONUS_PROVA_FISCAL_RECENTE:1)*ref*fatorAssuntoFiscal(q)*fatorLegEstadual(q);
 }
 // ===== DIREITO CIVIL E EMPRESARIAL: PRIMEIRO O OBJETIVO E O REPETIDO (21/11) =====
 // Pedido do Anderson: disciplina de peso baixo (2 pts no perfil SEFAZ), em que vale mais
