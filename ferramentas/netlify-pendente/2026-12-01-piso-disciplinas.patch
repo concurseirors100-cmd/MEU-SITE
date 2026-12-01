@@ -1,0 +1,151 @@
+diff --git a/js/app.js b/js/app.js
+index 5c5e772..d3a9c6e 100644
+--- a/js/app.js
++++ b/js/app.js
+@@ -2072,6 +2072,37 @@ function migrarContagemNovas(meta){
+   try{localStorage.setItem(chaveDeficitNovas(),JSON.stringify(novo));}catch(e){}
+   return novo;
+ }
++// 01/12: escolhe até n inéditas, uma vaga de cada vez, para a disciplina com o MAIOR déficit
++// (meta × total − já servidas, contando jaNaFila) entre as que ainda têm uma candidata que passa
++// em cabe(q). Dentro da disciplina vale a ordem de sempre (score + rodízio + assuntos nunca vistos).
++// cabe() deve refletir o que já foi escolhido (quem chama conta cada escolhida antes da próxima).
++// Metas e contagem de inéditas servidas das disciplinas dadas (mesma conta do ordenarNovasPorDeficit).
++function estadoDeficitNovas(discs,jaNaFila){
++  const ac={},er={};
++  questions.forEach(q=>{if(q.suspensa)return;const d=disciplinaDaMateria(q.materia);ac[d]=(ac[d]||0)+(q.acertos||0);er[d]=(er[d]||0)+(q.erros||0);});
++  const meta={};discs.forEach(d=>meta[d]=metaDaDisciplina(d,ac[d],er[d]));
++  const serv={...lerServidasNovas().porDisc};
++  if(jaNaFila)Object.entries(jaNaFila).forEach(([d,k])=>serv[d]=(serv[d]||0)+k);
++  const T=Object.values(serv).reduce((a,x)=>a+(+x||0),0);
++  const W=discs.reduce((a,d)=>a+meta[d],0)||1;
++  return{meta,serv,T,W};
++}
++function reporNovasPorDeficit(n,arr,statsMap,jaNaFila,cabe,contar){
++  if(!n||!arr.length)return[];
++  const ord=ordenarNovasPorDeficit(arr,statsMap,jaNaFila);
++  const listas=new Map();ord.forEach(q=>{const d=disciplinaDaMateria(q.materia);if(!listas.has(d))listas.set(d,[]);listas.get(d).push(q);});
++  const est=estadoDeficitNovas([...listas.keys()],jaNaFila),meta=est.meta,serv=est.serv,W=est.W;let T=est.T;
++  const pos=new Map(),out=[],usados=new Set();
++  const proxima=d=>{const L=listas.get(d);let i=pos.get(d)||0;while(i<L.length&&(usados.has(L[i].id)||!cabe(L[i])))i++;pos.set(d,i);return L[i]||null;};
++  while(out.length<n){
++    let melhor=null,mq=null,maior=-Infinity;
++    for(const d of listas.keys()){const q=proxima(d);if(!q)continue;const def=(meta[d]/W)*(T+1)-(serv[d]||0);if(def>maior){maior=def;melhor=d;mq=q;}}
++    if(!mq)break;
++    out.push(mq);usados.add(mq.id);serv[melhor]=(serv[melhor]||0)+1;T++;
++    if(contar)contar(mq);
++  }
++  return out;
++}
+ function ordenarNovasPorDeficit(arr,statsMap,jaNaFila){
+   if(!arr.length)return[];
+   const ac={},er={};
+@@ -2869,6 +2900,20 @@ function reposicaoDePulo(pulada){
+   const pool=pool0.some(x=>!fora(x))?pool0.filter(x=>!fora(x)):pool0;
+   if(!pool.length)return null;
+   const st=estatisticasPorAssunto();
++  // 01/12: inédita pulada → a vaga vai para a disciplina mais atrás da meta de inéditas (antes
++  // ia para a de maior score, quase sempre Tributário ou Contabilidade).
++  if(ehNovaFila(pulada)){
++    const jaNaFila={};dueQueue.slice(dueIdx).filter(ehNovaFila).forEach(x=>{const d=disciplinaDaMateria(x.materia);jaNaFila[d]=(jaNaFila[d]||0)+1;});
++    const novas=pool.filter(ehNovaFila);
++    if(novas.length){
++      const porD=new Map();novas.forEach(x=>{const d=disciplinaDaMateria(x.materia);if(!porD.has(d))porD.set(d,[]);porD.get(d).push(x);});
++      const e=estadoDeficitNovas([...porD.keys()],jaNaFila);let dM=null,mx=-Infinity;
++      porD.forEach((_,d)=>{const v=(e.meta[d]/e.W)*(e.T+1)-(e.serv[d]||0);if(v>mx){mx=v;dM=d;}});
++      const stT=statsComTetoFatia(st,TETO_FATIA_NOVAS);let b=null,bs=-Infinity;
++      porD.get(dM).forEach(x=>{const sc=calcScore(x,stT);if(sc>bs){bs=sc;b=x;}});
++      if(b)return b;
++    }
++  }
+   const mesmoTipo=pool.filter(x=>ehNovaQ(x)===ehNovaQ(pulada));
+   const lista=mesmoTipo.length?mesmoTipo:pool;
+   const prio=x=>(!ehNovaQ(x)&&ultimaFoiErro(x)&&!ehLeech(x))?1:0;
+@@ -2901,6 +2946,25 @@ function raizDaQuestao(q){return (q&&q.varDe!==undefined&&q.varDe!==null)?q.varD
+ // das ~65 do dia, puxada por irmãs de Estatística. A fatia é calculada só entre as
+ // disciplinas ativas (com alguma questão não suspensa e não pausada).
+ const TETO_DISC_FATOR=2, TETO_DISC_MIN=4;
++// ===== PISO DIÁRIO POR DISCIPLINA (01/12, pedido do Anderson) =====
++// O déficit reparte só as INÉDITAS, e pela meta (peso × erro): disciplina de peso 4 e acerto alto
++// (Administrativo, 84%) leva ~3,7% das inéditas, menos de 1 por dia. As revisões são escolhidas
++// pelo score, que cresce com o peso: as de peso baixo quase nunca entram. Medido em 01/12: 50
++// questões, Constitucional 1 e Administrativo 0 (pelo peso, ~2 cada). Agora cada disciplina
++// ativa (fora as de manutenção, que têm cota semanal) tem um piso no dia = PISO_FRACAO da sua
++// fatia do peso, contando o já respondido hoje. Se a fila não alcança o piso, entram questões
++// dela no lugar das últimas da disciplina mais acima da própria fatia, em posições do começo da
++// fila (para não ficarem no fim, onde o dia costuma acabar antes).
++const PISO_FRACAO=0.75, PISO_PRIMEIRA_POS=6, PISO_PASSO=7;
++function pisosPorDisciplina(){
++  const base=schedCfg().limiteDiario;if(!(base>0)||perfilAtivo()!=='sefaz')return null;
++  const ativas=new Set();
++  questions.forEach(q=>{if(!q.suspensa&&!materiaPausada(q))ativas.add(disciplinaDaMateria(q.materia));});
++  const tot=EDITAL.filter(d=>ativas.has(d.n)).reduce((a,d)=>a+d.pts,0);if(!tot)return null;
++  const m=new Map();
++  EDITAL.forEach(d=>{if(ativas.has(d.n)&&!d.man)m.set(d.n,{piso:Math.round(PISO_FRACAO*base*d.pts/tot),fatia:d.pts/tot});});
++  return m;
++}
+ function tetoPorDisciplina(){
+   const base=schedCfg().limiteDiario;if(!(base>0))return null;
+   const ativas=new Set();
+@@ -2937,9 +3001,47 @@ async function limitarPorAssunto(fila,statsMap){
+     // recomeçava a conta do zero e as vagas cortadas iam quase todas para as disciplinas do topo
+     // (medido: Tributário saía com 15 inéditas no dia em vez de ~10).
+     const jaNaFila={};out.filter(ehNova).forEach(q=>{const d=discDe(q);jaNaFila[d]=(jaNaFila[d]||0)+1;});
+-    const pool=[...ordenarNovasPorDeficit(cand.filter(ehNova),statsComTetoFatia(sm,TETO_FATIA_NOVAS),jaNaFila),...ordenarRevisoes(cand.filter(q=>!ehNova(q)),statsComTetoFatia(sm,TETO_FATIA_REVISOES))];
++    // 01/12: reposição VAGA A VAGA pelo déficit — a disciplina mais atrás da meta que ainda tem
++    // uma inédita que CABE (limite por assunto, teto, raiz). Antes a reposição percorria uma lista
++    // única: as inéditas de Matemática/Português/Economia batiam no limite por assunto e as vagas
++    // caíam nas disciplinas com mais assuntos e maior meta (medido em 01/12: Tributário 15 e
++    // Contabilidade 12 das 37 inéditas; Constitucional e Administrativo nenhuma).
++    const repostas=reporNovasPorDeficit(cortadas,cand.filter(ehNova),statsComTetoFatia(sm,TETO_FATIA_NOVAS),jaNaFila,cabe,conta);
++    for(const q of repostas){out.push(q);cortadas--;}   // conta() já foi chamado na escolha
++    const pool=ordenarRevisoes(cand.filter(q=>!ehNova(q)),statsComTetoFatia(sm,TETO_FATIA_REVISOES));
+     for(const q of pool){if(!cortadas)break;if(!cabe(q))continue;out.push(q);conta(q);cortadas--;}
+   }
++  // 01/12: piso diário por disciplina (ver pisosPorDisciplina)
++  const pisos=pisosPorDisciplina();
++  if(pisos){
++    const naFila=new Set(out.map(q=>q.id));
++    const ehNova=ehNovaFila,sm=statsMap||estatisticasPorAssunto(),stN=statsComTetoFatia(sm,TETO_FATIA_NOVAS);
++    const total=()=>[...contD.values()].reduce((a,x)=>a+x,0)||1;
++    const faltas=[...pisos.entries()].map(([d,p])=>[d,p.piso-(contD.get(d)||0)]).filter(([,f])=>f>0).sort((a,b)=>b[1]-a[1]);
++    let ins=0;
++    for(const [d,f0] of faltas){
++      let f=f0;
++      const cands=questions.filter(q=>discDe(q)===d&&naSessao(q)&&!naFila.has(q.id)&&!idsIrmaFila.has(q.id));
++      while(f>0){
++        const ok=cands.filter(q=>!naFila.has(q.id)&&cabe(q));if(!ok.length)break;
++        // erro em aberto primeiro; depois inédita (assunto nunca visto antes); depois revisão — maior score
++        const melhor=(lst,st)=>lst.reduce((b,q)=>{const sc=calcScore(q,st);return sc>b.s?{q,s:sc}:b;},{q:null,s:-Infinity}).q;
++        const abertos=ok.filter(q=>!ehNova(q)&&ultimaFoiErro(q)&&!ehLeech(q));
++        const novas=ok.filter(ehNova),vistos=histResp&&histResp.assuntosVistos;
++        const novasNunca=vistos?novas.filter(q=>!vistos.has(chaveAssunto(q))):[];
++        const q=abertos.length?melhor(abertos,sm):novasNunca.length?melhor(novasNunca,stN):novas.length?melhor(novas,stN):melhor(ok,sm);
++        if(!q)break;
++        // sai a última questão da disciplina mais acima da própria fatia (que não esteja no piso)
++        const tot=total();let alvo=-1,exc=0;
++        for(let k=out.length-1;k>=0;k--){const x=out[k],dx=discDe(x),px=pisos.get(dx);if(dx===d||idsIrmaFila.has(x.id))continue;
++          if(!px)continue;const c=contD.get(dx)||0;if(c<=px.piso)continue;const e=c/tot-px.fatia;if(e>exc){exc=e;alvo=k;}}
++        if(alvo<0)break;
++        const sai=out[alvo];out.splice(alvo,1);naFila.delete(sai.id);
++        const dS=discDe(sai);contD.set(dS,(contD.get(dS)||0)-1);const kS=chaveAssunto(sai);cont.set(kS,(cont.get(kS)||0)-1);
++        out.splice(Math.min(out.length,PISO_PRIMEIRA_POS+ins*PISO_PASSO),0,q);naFila.add(q.id);conta(q);ins++;f--;
++      }
++    }
++  }
+   return out;
+ }
+ // Favoritar NÃO mexe no SM-2 (nextDue/interval intactos) — só dá uma leve ajuda
+diff --git a/sw.js b/sw.js
+index ae807b9..33d123f 100644
+--- a/sw.js
++++ b/sw.js
+@@ -3,7 +3,7 @@
+ // Estratégia "rede primeiro": com internet, sempre busca a versão nova (assim uma
+ // atualização publicada chega sem precisar limpar nada); sem internet, usa a última
+ // cópia guardada. Os DADOS de estudo não passam por aqui — vivem no IndexedDB.
+-const CACHE = 'questia-v24';
++const CACHE = 'questia-v25';
+ const ESSENCIAIS = [
+   './', './index.html', './css/style.css',
+   './js/caixinhas.js', './js/app.js', './js/lupa.js', './js/variante.js', './js/leiseca.js', './js/perfil.js', './js/calculadora-revisao.js', './js/dashboard.js', './js/formulas.js',
