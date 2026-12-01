@@ -335,6 +335,8 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--ink);min-h
 #fc-ans-gabarito strong:not(.ver-certo):not(.ver-errado),
 #fc-ans-gabarito b{color:var(--negrito);font-weight:700}
 #fc-ans-gabarito .md-cit{color:var(--texto-comum)}
+/* Mesmo âmbar no enunciado e nas alternativas: no modo noturno o negrito sumia. */
+.fc-question strong,.fc-question b,.alt-btn strong,.alt-btn b{color:var(--negrito);font-weight:700}
 /* ===== REVISÃO — card que vira ===== */
 .rev-contador{font-size:12px;color:var(--muted);text-align:right;margin-bottom:8px}
 .rev-palco{perspective:1400px;max-width:760px;margin:0 auto;cursor:pointer;transition:height .25s ease}
