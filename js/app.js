@@ -942,14 +942,19 @@ function formatQuestionText(text){
       // Item que já começa um parágrafo (ou o texto) não ganha outra quebra — senão
       // o espaço entre os itens dobrava.
       const jaQuebrado=m.index===0||/(?:<br>\s*)$/.test(out);
-      out+=(jaQuebrado?'':'<br><br>')+'<strong>'+m[1]+'.</strong>';
+      out+=(jaQuebrado?'':'<br><br>')+'<strong>'+m[1]+'.</strong>'+(/\s<\/strong>$/.test(m[0])?' ':'');
       last=m.index+m[0].length;
     }
     out+=texto.slice(last);
     return out;
   }
-  esc=quebrarListaSequencial(esc,/(?<=\s|^|<br>)(?:<strong>)?(\d{1,2})\.(?:<\/strong>)?(?=\s)/g,Number);
-  esc=quebrarListaSequencial(esc,/(?<=\s|^|<br>)(?:<strong>)?([IVXLCDM]{1,4})\.(?:<\/strong>)?(?=\s)/g,romanParaInt);
+  // O negrito pode vir com o ponto dentro ("**II.**"), fora ("**II**.") ou com o
+  // espaço dentro ("**II. **Texto"); os três são o mesmo marcador. Antes só o
+  // primeiro era reconhecido, e itens em linhas simples com "**II**." ficavam
+  // grudados no anterior (ex.: #592988). O espaço engolido no 3º caso é devolvido
+  // depois do </strong>, e nenhum </strong> sobra solto.
+  esc=quebrarListaSequencial(esc,/(?<=\s|^|<br>)(?:<strong>)?(\d{1,2})(?:<\/strong>\.|\.\s*<\/strong>|\.)(?=\s|(?<=<\/strong>))/g,Number);
+  esc=quebrarListaSequencial(esc,/(?<=\s|^|<br>)(?:<strong>)?([IVXLCDM]{1,4})(?:<\/strong>\.|\.\s*<\/strong>|\.)(?=\s|(?<=<\/strong>))/g,romanParaInt);
   esc=esc.replace(/\u0003TBL(\d+)\u0003/g,(m,i)=>tabelas[+i]||'');
   esc=esc.replace(/\u0004COD(\d+)\u0004/g,(m,i)=>blocosCodigo[+i]||'');
   esc=esc.replace(/(?:<br>){0,2}\u0005FORM(\d+)\u0005(?:<br>){0,2}/g,(m,i)=>formulas[+i]||'');
