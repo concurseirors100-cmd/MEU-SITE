@@ -16,6 +16,7 @@ nunca foram publicados lá. O resto da tabela existe só na branch `cloudflare-p
 | 28/11 | `2026-11-28-pular-disciplina.patch` | ⏭ Pular adia a disciplina inteira por 3 h (vai para o fim da fila, também ao remontar) e a vaga vai para outra disciplina | Sim (`js/app.js`, `sw.js`; depois do patch da AFO pelo guia) |
 | 30/11 | `2026-11-30-distribuicao.patch` | Pesos novos do pré-edital (soma 100; Reforma, Constitucional e Administrativo separados; ICMS/leg. estadual 8); 1 irmã por erro, até 20% do dia inteiro, 1 por assunto/dia, sem irmã em assunto recuperado (3 das 4 últimas certas); erro recente (10 últimas); 1 em 3 inéditas de assunto nunca visto; limite por assunto proporcional (2–3); teto de fatia 3 nas revisões; variantes/IA de reforma como inéditas (1 por original/dia) | Sim (`js/app.js`, `sw.js`; depois do patch do Pular). Dados: despausar "Legislação Tributária dos Estados e do DF" também no navegador da Netlify |
 | 01/12 | `2026-12-01-piso-disciplinas.patch` | Piso diário por disciplina (75% da fatia do peso, fora manutenção); reposição de vagas cortadas vaga a vaga pelo déficit; ⏭ em inédita repõe pela disciplina mais atrás da meta | Sim (`js/app.js`, `sw.js`; depois do patch de 30/11) |
+| 04/12 | `js/caixinhas.js` | Caixinhas completadas: +4.109 questões do perfil pré-edital SEFAZ (1.331 caixinhas novas; índices antigos intactos) | Sim: basta copiar `js/caixinhas.js` da `cloudflare-pages` e subir o cache do `sw.js` |
 
 ## Como aplicar na Netlify
 
