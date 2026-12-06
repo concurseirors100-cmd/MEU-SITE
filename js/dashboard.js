@@ -151,7 +151,7 @@ async function renderDashboard(){
     if(DASH.origem==='banca'&&!ehTec)return;
     if(DASH.origem==='ia'&&ehTec)return;
     const materia=(q.materia||'—').trim()||'—',subtema=(q.subtema||'—').trim()||'—';
-    const g=getG(disciplinaDaMateria(materia)),a=getA(g,materia,subtema);
+    const g=getG(disciplinaDaMateria(materia,subtema)),a=getA(g,materia,subtema);
     const resp=(q.acertos||0)+(q.erros||0);
     a.resp+=resp;a.ac+=q.acertos||0;
     if(ehTec&&(DASH.incSusp||!q.suspensa)){a.tot++;if(resp>0||(q.reps||0)>0)a.vistas++;}
@@ -159,7 +159,7 @@ async function renderDashboard(){
   L.forEach(x=>{
     const q=porId.get(x.qid);
     const materia=((q?q.materia:x.materia)||'—').trim()||'—',subtema=((q?q.subtema:x.subtema)||'—').trim()||'—';
-    const g=getG(disciplinaDaMateria(materia)),a=getA(g,materia,subtema);
+    const g=getG(disciplinaDaMateria(materia,subtema)),a=getA(g,materia,subtema);
     const item={ok:okDe(x),ts:x.ts};
     a.log.push(item);g.log.push(item);
   });
@@ -178,7 +178,7 @@ async function renderDashboard(){
       let ok=(x.acertouClique===null||x.acertouClique===undefined)?null:(x.acertouClique?1:0);
       if(ok===null){if(x.nota===null||x.nota===undefined)return;ok=x.nota!==0?1:0;}
       const materia=((q?q.materia:x.materia)||'—').trim()||'—',subtema=((q?q.subtema:x.subtema)||'—').trim()||'—';
-      const g=getG(disciplinaDaMateria(materia)),a=getA(g,materia,subtema);
+      const g=getG(disciplinaDaMateria(materia,subtema)),a=getA(g,materia,subtema);
       const rec=x.ts>=desde30;
       if(!a.ined)a.ined=novoI();if(!g.ined)g.ined=novoI();
       somaI(a.ined,ok,rec);somaI(g.ined,ok,rec);somaI(inedGeral,ok,rec);

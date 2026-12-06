@@ -1293,7 +1293,7 @@ function estaPulada(q){return !!(q&&q.puladaAte&&q.puladaAte>today());}
 // necessária para o resto da lei.
 const MATERIA_REFORMA='Reforma Tributária';
 function ehReformaLivre(q){
-  return !!q&&(q.materia||'').trim()===MATERIA_REFORMA&&(q.fonte==='variante'||q.fonte==='ia')&&perfilAtivo()==='sefaz';
+  return !!q&&(q.materia||'').trim()===MATERIA_REFORMA&&(q.fonte==='variante'||q.fonte==='ia')&&perfilPreEdital();
 }
 // Inédita para a fila (cota de inéditas por déficit): questão de banca nunca respondida,
 // ou variante/IA de reforma nunca respondida.
@@ -1966,11 +1966,11 @@ function escolherIrmas(limite,statsMap,excluir){
   const porAssunto=new Map();
   questions.forEach(q=>{if(q.suspensa||materiaPausada(q)||estaPulada(q)||!filtroSessao(q))return;const k=chaveAssunto(q);if(!porAssunto.has(k))porAssunto.set(k,[]);porAssunto.get(k).push(q);});
   // disciplinas com dívida; dentro de cada uma, os assuntos pelo score do assunto
-  const scoreAssunto=k=>{const st=statsMap.get(k)||{taxaErro:0.5};return pesoDaMateria(k.split('§')[0])*(0.5+st.taxaErro);};
+  const scoreAssunto=k=>{const st=statsMap.get(k)||{taxaErro:0.5};return pesoDaMateria(...k.split('§'))*(0.5+st.taxaErro);};
   const porDisc=new Map();
   // 30/11: no máximo 1 irmã por assunto no dia — assunto com 2+ respostas hoje (o erro + 1) espera amanhã.
   const jaHoje=k=>((histResp.hojePorAssunto&&histResp.hojePorAssunto.get(k))||0)>=2;
-  histResp.dividas.forEach((v,k)=>{if(!porAssunto.has(k)||jaHoje(k)||assuntoRecuperado(k))return;const d=disciplinaDaMateria(k.split('§')[0]);if(!porDisc.has(d))porDisc.set(d,[]);porDisc.get(d).push(k);});
+  histResp.dividas.forEach((v,k)=>{if(!porAssunto.has(k)||jaHoje(k)||assuntoRecuperado(k))return;const d=disciplinaDaMateria(...k.split('§'));if(!porDisc.has(d))porDisc.set(d,[]);porDisc.get(d).push(k);});
   porDisc.forEach(ks=>ks.sort((a,b)=>scoreAssunto(b)-scoreAssunto(a)));
   // Erro condicional: assunto que ainda deve 2 irmãs ganha uma 2ª volta, depois que
   // todos os assuntos com dívida já receberam a 1ª (limite de 3 por assunto continua valendo).
@@ -2025,7 +2025,7 @@ const CHAVE_DEFICIT_NOVAS='questia_deficit_novas';
 // somando no total (T) — todas as disciplinas novas pareciam igualmente "atrasadas" e
 // a regra de não repetir a mesma disciplina seguida virava pingue-pongue entre as
 // duas de maior meta (Tributário × Economia: 15 e 9 das 30 primeiras inéditas).
-function chaveDeficitNovas(){return (typeof perfilAtivo==='function'&&perfilAtivo()==='sefaz')?CHAVE_DEFICIT_NOVAS+'_sefaz':CHAVE_DEFICIT_NOVAS;}
+function chaveDeficitNovas(){const p=(typeof perfilAtivo==='function')?perfilAtivo():'manaus';return p==='sefaz'?CHAVE_DEFICIT_NOVAS+'_sefaz':p==='rfb_at'?CHAVE_DEFICIT_NOVAS+'_rfb_at':CHAVE_DEFICIT_NOVAS;}
 function lerServidasNovas(){
   try{
     const v=JSON.parse(localStorage.getItem(chaveDeficitNovas())||'null');
@@ -2034,7 +2034,7 @@ function lerServidasNovas(){
   return {desde:today(),porDisc:{}};
 }
 function registrarNovaServida(q){
-  const s=lerServidasNovas(), d=disciplinaDaMateria(q.materia);
+  const s=lerServidasNovas(), d=disciplinaDaMateria(q.materia,q.subtema);
   s.porDisc[d]=(s.porDisc[d]||0)+1;
   try{localStorage.setItem(chaveDeficitNovas(),JSON.stringify(s));}catch(e){}
 }
@@ -2084,7 +2084,7 @@ function migrarContagemNovas(meta){
 // Metas e contagem de inéditas servidas das disciplinas dadas (mesma conta do ordenarNovasPorDeficit).
 function estadoDeficitNovas(discs,jaNaFila){
   const ac={},er={};
-  questions.forEach(q=>{if(q.suspensa)return;const d=disciplinaDaMateria(q.materia);ac[d]=(ac[d]||0)+(q.acertos||0);er[d]=(er[d]||0)+(q.erros||0);});
+  questions.forEach(q=>{if(q.suspensa)return;const d=disciplinaDaMateria(q.materia,q.subtema);ac[d]=(ac[d]||0)+(q.acertos||0);er[d]=(er[d]||0)+(q.erros||0);});
   const meta={};discs.forEach(d=>meta[d]=metaDaDisciplina(d,ac[d],er[d]));
   const serv={...lerServidasNovas().porDisc};
   if(jaNaFila)Object.entries(jaNaFila).forEach(([d,k])=>serv[d]=(serv[d]||0)+k);
@@ -2095,7 +2095,7 @@ function estadoDeficitNovas(discs,jaNaFila){
 function reporNovasPorDeficit(n,arr,statsMap,jaNaFila,cabe,contar){
   if(!n||!arr.length)return[];
   const ord=ordenarNovasPorDeficit(arr,statsMap,jaNaFila);
-  const listas=new Map();ord.forEach(q=>{const d=disciplinaDaMateria(q.materia);if(!listas.has(d))listas.set(d,[]);listas.get(d).push(q);});
+  const listas=new Map();ord.forEach(q=>{const d=disciplinaDaMateria(q.materia,q.subtema);if(!listas.has(d))listas.set(d,[]);listas.get(d).push(q);});
   const est=estadoDeficitNovas([...listas.keys()],jaNaFila),meta=est.meta,serv=est.serv,W=est.W;let T=est.T;
   const pos=new Map(),out=[],usados=new Set();
   const proxima=d=>{const L=listas.get(d);let i=pos.get(d)||0;while(i<L.length&&(usados.has(L[i].id)||!cabe(L[i])))i++;pos.set(d,i);return L[i]||null;};
@@ -2113,11 +2113,11 @@ function ordenarNovasPorDeficit(arr,statsMap,jaNaFila){
   const ac={},er={};
   questions.forEach(q=>{
     if(q.suspensa)return;
-    const d=disciplinaDaMateria(q.materia);
+    const d=disciplinaDaMateria(q.materia,q.subtema);
     ac[d]=(ac[d]||0)+(q.acertos||0); er[d]=(er[d]||0)+(q.erros||0);
   });
   const porDisc=new Map();
-  arr.forEach(q=>{const d=disciplinaDaMateria(q.materia);if(!porDisc.has(d))porDisc.set(d,[]);porDisc.get(d).push(q);});
+  arr.forEach(q=>{const d=disciplinaDaMateria(q.materia,q.subtema);if(!porDisc.has(d))porDisc.set(d,[]);porDisc.get(d).push(q);});
   const filas=new Map();porDisc.forEach((lista,d)=>filas.set(d,intercalarNuncaVistos(ordenarFila(lista,statsMap,true))));
   const meta={};filas.forEach((_,d)=>meta[d]=metaDaDisciplina(d,ac[d],er[d]));
   if(perfilAtivo()==='sefaz'){const metaTodas={};EDITAL.forEach(d=>metaTodas[d.n]=metaDaDisciplina(d.n,ac[d.n],er[d.n]));migrarContagemNovas(metaTodas);}
@@ -2213,7 +2213,7 @@ function ordenarFila(arr,statsMap,porCaixinha){
   //   MEM 3 por disciplina ->  5 disciplinas, 85 p.p.
   //   MEM 6 por disciplina -> 10 disciplinas, 60 p.p.   <- escolhido
   //   MEM 9 por disciplina -> 13 disciplinas, 61 p.p. (já dilui demais a de 60 pts)
-  const materiaDe=k=>disciplinaDaMateria(k.split('§')[0]);
+  const materiaDe=k=>disciplinaDaMateria(...k.split('§'));
   const MEM=6;
   let ultimoGrupo=null; const recentes=[];
   const MEM_GRUPOS=8, gruposRecentes=[];
@@ -2291,7 +2291,7 @@ function reservaProvaI(elegiveis){
   const ehNovaR=q=>(q.fonte==='tec')&&!(q.acertos||0)&&!(q.erros||0)&&!(q.reps||0);
   const revisoes=elegiveis.filter(q=>!ehNovaR(q));
   if(!revisoes.length)return 0;
-  const nI=revisoes.filter(q=>daProva[(q.materia||'').trim()]==='I').length;
+  const nI=revisoes.filter(q=>(entradaEdital(q.materia,q.subtema)||{}).p==='I').length;
   if(!nI)return 0;
   return nI/revisoes.length;
 }
@@ -2303,7 +2303,7 @@ function aplicarReservaProvaI(fila,elegiveis,teto){
   const fatia=reservaProvaI(elegiveis);
   if(!fatia)return fila;
   const daProva={};EDITAL.forEach(d=>d.m.forEach(m=>daProva[m]=d.p));
-  const ehI=q=>daProva[(q.materia||'').trim()]==='I';
+  const ehI=q=>(entradaEdital(q.materia,q.subtema)||{}).p==='I';
   const alvo=Math.round(fila.length*fatia);
   const temI=fila.filter(ehI).length;
   if(temI>=alvo)return fila;
@@ -2330,7 +2330,7 @@ function aplicarReservaProvaI(fila,elegiveis,teto){
   const nN=bloco.filter(ehNovaR).length;
   if(nN){
     const jaNaFila={};
-    mantidas.forEach(q=>{if(ehNovaR(q)){const d=disciplinaDaMateria(q.materia);jaNaFila[d]=(jaNaFila[d]||0)+1;}});
+    mantidas.forEach(q=>{if(ehNovaR(q)){const d=disciplinaDaMateria(q.materia,q.subtema);jaNaFila[d]=(jaNaFila[d]||0)+1;}});
     const porDef=ordenarNovasPorDeficit(candI.filter(ehNovaR),
       statsComTetoFatia(estatisticasPorAssunto(),TETO_FATIA_NOVAS),jaNaFila).slice(0,nN);
     let j=0;
@@ -2857,7 +2857,7 @@ function pularAtual(){
   if(q!==real){q.puladaAte=real.puladaAte;q.pulos=real.pulos;}
   save();
   dueQueue.splice(dueIdx,1);
-  const disc=disciplinaDaMateria(q.materia);
+  const disc=disciplinaDaMateria(q.materia,q.subtema);
   adiarDisciplina(disc);
   const sub=reposicaoDePulo(q);
   if(sub)dueQueue.push(sub);
@@ -2888,7 +2888,7 @@ function adiarDisciplina(disc){
 // Reordena mantendo a ordem relativa: primeiro o que não é de disciplina adiada.
 function empurrarAdiadas(fila){
   const ad=discAdiadas();if(!ad.size)return fila;
-  const ehAd=x=>ad.has(disciplinaDaMateria(x.materia));
+  const ehAd=x=>ad.has(disciplinaDaMateria(x.materia,x.subtema));
   return [...fila.filter(x=>!ehAd(x)),...fila.filter(ehAd)];
 }
 // Escolhe a questão que ocupa a vaga da pulada: do mesmo tipo (inédita por inédita,
@@ -2901,17 +2901,17 @@ function reposicaoDePulo(pulada){
   const cont=new Map();dueQueue.slice(dueIdx).forEach(x=>{const k=chaveAssunto(x);cont.set(k,(cont.get(k)||0)+1);});
   const pool0=questions.filter(x=>naSessao(x)&&!naFila.has(x.id)&&chaveAssunto(x)!==kP&&(cont.get(chaveAssunto(x))||0)<limiteAssuntoDia(x));
   // 28/11: a vaga vai para OUTRA disciplina (as adiadas pelo ⏭ ficam de fora, se houver alternativa)
-  const ad=discAdiadas(), fora=x=>ad.has(disciplinaDaMateria(x.materia))||disciplinaDaMateria(x.materia)===disciplinaDaMateria(pulada.materia);
+  const ad=discAdiadas(), fora=x=>ad.has(disciplinaDaMateria(x.materia,x.subtema))||disciplinaDaMateria(x.materia,x.subtema)===disciplinaDaMateria(pulada.materia,pulada.subtema);
   const pool=pool0.some(x=>!fora(x))?pool0.filter(x=>!fora(x)):pool0;
   if(!pool.length)return null;
   const st=estatisticasPorAssunto();
   // 01/12: inédita pulada → a vaga vai para a disciplina mais atrás da meta de inéditas (antes
   // ia para a de maior score, quase sempre Tributário ou Contabilidade).
   if(ehNovaFila(pulada)){
-    const jaNaFila={};dueQueue.slice(dueIdx).filter(ehNovaFila).forEach(x=>{const d=disciplinaDaMateria(x.materia);jaNaFila[d]=(jaNaFila[d]||0)+1;});
+    const jaNaFila={};dueQueue.slice(dueIdx).filter(ehNovaFila).forEach(x=>{const d=disciplinaDaMateria(x.materia,x.subtema);jaNaFila[d]=(jaNaFila[d]||0)+1;});
     const novas=pool.filter(ehNovaFila);
     if(novas.length){
-      const porD=new Map();novas.forEach(x=>{const d=disciplinaDaMateria(x.materia);if(!porD.has(d))porD.set(d,[]);porD.get(d).push(x);});
+      const porD=new Map();novas.forEach(x=>{const d=disciplinaDaMateria(x.materia,x.subtema);if(!porD.has(d))porD.set(d,[]);porD.get(d).push(x);});
       const e=estadoDeficitNovas([...porD.keys()],jaNaFila);let dM=null,mx=-Infinity;
       porD.forEach((_,d)=>{const v=(e.meta[d]/e.W)*(e.T+1)-(e.serv[d]||0);if(v>mx){mx=v;dM=d;}});
       const stT=statsComTetoFatia(st,TETO_FATIA_NOVAS);let b=null,bs=-Infinity;
@@ -2938,7 +2938,7 @@ const LIMITE_ASSUNTO_DIA=3, LIMITE_ASSUNTO_MIN=2;
 // Mínimo 2 (e não 1): com 1, Reforma e Economia perdiam metade das vagas por falta de assunto.
 function limiteAssuntoDia(q){
   const base=schedCfg().limiteDiario;if(!(base>0))return LIMITE_ASSUNTO_DIA;
-  const d=EDITAL.find(e=>e.m.includes((q.materia||'').trim()));if(!d)return LIMITE_ASSUNTO_DIA;
+  const d=entradaEdital(q.materia,q.subtema);if(!d)return LIMITE_ASSUNTO_DIA;
   const tot=EDITAL.reduce((a,e)=>a+e.pts,0)||1;
   return Math.max(LIMITE_ASSUNTO_MIN,Math.min(LIMITE_ASSUNTO_DIA,Math.round(base*d.pts/tot/3)));
 }
@@ -2962,9 +2962,9 @@ const TETO_DISC_FATOR=2, TETO_DISC_MIN=4;
 // fila (para não ficarem no fim, onde o dia costuma acabar antes).
 const PISO_FRACAO=0.75, PISO_PRIMEIRA_POS=6, PISO_PASSO=7;
 function pisosPorDisciplina(){
-  const base=schedCfg().limiteDiario;if(!(base>0)||perfilAtivo()!=='sefaz')return null;
+  const base=schedCfg().limiteDiario;if(!(base>0)||!perfilPreEdital())return null;
   const ativas=new Set();
-  questions.forEach(q=>{if(!q.suspensa&&!materiaPausada(q))ativas.add(disciplinaDaMateria(q.materia));});
+  questions.forEach(q=>{if(!q.suspensa&&!materiaPausada(q))ativas.add(disciplinaDaMateria(q.materia,q.subtema));});
   const tot=EDITAL.filter(d=>ativas.has(d.n)).reduce((a,d)=>a+d.pts,0);if(!tot)return null;
   const m=new Map();
   EDITAL.forEach(d=>{if(ativas.has(d.n)&&!d.man)m.set(d.n,{piso:Math.round(PISO_FRACAO*base*d.pts/tot),fatia:d.pts/tot});});
@@ -2973,7 +2973,7 @@ function pisosPorDisciplina(){
 function tetoPorDisciplina(){
   const base=schedCfg().limiteDiario;if(!(base>0))return null;
   const ativas=new Set();
-  questions.forEach(q=>{if(!q.suspensa&&!materiaPausada(q))ativas.add(disciplinaDaMateria(q.materia));});
+  questions.forEach(q=>{if(!q.suspensa&&!materiaPausada(q))ativas.add(disciplinaDaMateria(q.materia,q.subtema));});
   const tot=EDITAL.filter(d=>ativas.has(d.n)).reduce((s,d)=>s+d.pts,0);if(!tot)return null;
   const m=new Map();
   EDITAL.forEach(d=>{if(ativas.has(d.n))m.set(d.n,Math.max(TETO_DISC_MIN,Math.ceil(TETO_DISC_FATOR*base*d.pts/tot)));});
@@ -2984,9 +2984,9 @@ async function limitarPorAssunto(fila,statsMap){
   const hoje=idbOk?await lerLog(inicio):[];
   const porId=new Map(questions.map(q=>[q.id,q]));
   const cont=new Map(),contD=new Map(),teto=tetoPorDisciplina(),raizes=new Set();
-  const discDe=q=>disciplinaDaMateria(q.materia);
+  const discDe=q=>disciplinaDaMateria(q.materia,q.subtema);
   hoje.forEach(r=>{const q=porId.get(r.qid);const k=q?chaveAssunto(q):((r.materia||'—')+'§'+(r.subtema||'—'));cont.set(k,(cont.get(k)||0)+1);
-    const d=disciplinaDaMateria(q?q.materia:r.materia);contD.set(d,(contD.get(d)||0)+1);if(q)raizes.add(raizDaQuestao(q));});
+    const d=q?disciplinaDaMateria(q.materia,q.subtema):disciplinaDaMateria(r.materia,r.subtema);contD.set(d,(contD.get(d)||0)+1);if(q)raizes.add(raizDaQuestao(q));});
   const cabeD=q=>{if(!teto)return true;const t=teto.get(discDe(q));return t===undefined||(contD.get(discDe(q))||0)<t;};
   // 30/11: uma vez por "raiz" no dia — variante não entra se a original (ou outra variante dela) já apareceu hoje
   const cabeR=q=>!raizes.has(raizDaQuestao(q));
@@ -2996,7 +2996,7 @@ async function limitarPorAssunto(fila,statsMap){
   for(const q of fila){if(cabe(q)){out.push(q);conta(q);}else cortadas++;}
   if(cortadas){
     const naFila=new Set(out.map(q=>q.id));
-    const ehMan=q=>perfilAtivo()==='sefaz'&&!!(EDITAL.find(d=>d.m.includes((q.materia||'').trim()))||{}).man; // manutenção tem cota própria
+    const ehMan=q=>perfilPreEdital()&&!!(entradaEdital(q.materia,q.subtema)||{}).man; // manutenção tem cota própria
     // Reposição: primeiro as INÉDITAS de banca na ordem do déficit (para não trocar a vaga
     // cortada por uma repetida), depois as revisões.
     const ehNova=ehNovaFila;
@@ -3246,6 +3246,9 @@ const EDITAL=[{"n":"Legislação Tributária Municipal","p":"I","pts":20,"sR":14
 const CHAVE_PERFIL='questia_perfil';
 let PERFIL_ATUAL=null;
 function perfilAtivo(){if(PERFIL_ATUAL===null){try{PERFIL_ATUAL=localStorage.getItem(CHAVE_PERFIL)||'manaus';}catch(e){PERFIL_ATUAL='manaus';}}return PERFIL_ATUAL;}
+// 06/12: dois perfis pré-edital (SEFAZ e Analista RFB) dividem as regras novas: manutenção com
+// cota semanal, piso diário por disciplina, variantes de reforma como inéditas.
+function perfilPreEdital(){const p=perfilAtivo();return p==='sefaz'||p==='rfb_at';}
 // 30/11 (Anderson aceitou): pesos refeitos (soma 100). O 30 de Tributário era um reforço pelo
 // déficit, 3× o que as provas cobram: nas 16 provas SEFAZ (auditor/fiscal) FCC do banco, Dir.
 // Tributário ≈ 9%, Leg. estadual 13%, Contabilidade 12%, Português 7%. Tributário + Reforma
@@ -3270,13 +3273,52 @@ const EDITAL_SEFAZ=[
  {"n":"Direito Civil e Empresarial","p":"I","pts":4,"sR":0,"sA":0,"m":["Direito Civil","Direito Empresarial (Comercial)"]},
  {"n":"Auditoria","p":"I","pts":4,"man":true,"sR":0,"sA":0,"m":["Auditoria Privada","Auditoria Governamental e Controle"]}
 ];
+// ===== PERFIL ANALISTA-TRIBUTÁRIO RFB (06/12, pedido do Anderson) =====
+// Conteúdo programático PROVISÓRIO de 27/11/2026 (FGV). A retificação de 28–30/11 (Economia e
+// Finanças Públicas) foi só no programa de Auditor; no Analista, Finanças Públicas fica dentro de
+// Administração Geral e Pública (funções do Estado e receitas). Pesos = nº de questões do edital
+// 2022 (mesmas 11 disciplinas, 140 questões); trocar pelos do edital quando sair.
+// "so" = só os subtemas daquela matéria que casam com a expressão entram na disciplina; o resto
+// da matéria cai na próxima entrada que a aceite (a ordem importa). Matérias fora do programa
+// ficam com peso mínimo (Anderson, 06/12): Contabilidade avançada com peso 3 (serve aos outros
+// concursos) e três grupos de manutenção (cota semanal, js/perfil.js). "todas" = pega qualquer
+// matéria que nenhuma entrada aceitou — no perfil RFB nada fica pausado nem nasce suspenso.
+const RE_RFB_FIN_PUBLICAS=/Fun[cç][õo]es do (Governo|Estado)|Bens P[úu]blicos|Externalidade|Assim[ée]tric|Falhas? de Mercado|Tributa[cç][ãa]o|Incid[êe]ncia Tribut|Receita|Federalismo|Financiamento/i;
+const RE_RFB_CONTAB_AVANCADA=/Valor Recuper[áa]vel|Investimentos Avaliados|Equival[êe]ncia|Instrumentos Financeiros|Arrendamento|CPC 02|Propriedades? para Investimento|[ÍI]ndices|An[áa]lise|Deb[êe]ntures|Valor Justo|Goodwill|Combina[cç][ãa]o de Neg|Subven[cç][ãa]o|Consolid|CPC 23|Mantido para Venda|Convers[ãa]o|Pagamento Baseado/i;
+const RE_RFB_ICMS_ISS=/ICMS|LC n[ºo] ?87|87\/1996|LC n[ºo] ?116|116\/2003|160\/2017|LC n[ºo] ?24\b|24\/1975|CONFAZ|Conv[êe]nio|Compensa[cç][ãa]o de Eventual Redu/i;
+const naoCasa=re=>({test:s=>!re.test(s||'')});
+const EDITAL_RFB_AT=[
+ {"n":"Língua Portuguesa","p":"I","pts":15,"sR":0,"sA":0,"m":["Língua Portuguesa (Português)"]},
+ {"n":"Língua Inglesa","p":"I","pts":10,"sR":0,"sA":0,"m":["Língua Inglesa (Inglês)"]},
+ {"n":"Raciocínio Lógico-Matemático e Estatística","p":"I","pts":10,"sR":0,"sA":0,"m":["Estatística","Raciocínio Lógico","Matemática"]},
+ {"n":"Direito Constitucional","p":"I","pts":14,"sR":0,"sA":0,"m":["Direito Constitucional (CF/1988 e Doutrina)","Direito Constitucional"]},
+ {"n":"Direito Administrativo","p":"I","pts":12,"sR":0,"sA":0,"m":["Direito Administrativo (Doutrina e Leis Federais)","Direito Administrativo","LGPD"]},
+ {"n":"Administração Geral e Pública e Finanças Públicas","p":"I","pts":10,"sR":0,"sA":0,"m":["Administração Geral e Pública","Gestão de Projetos (PMBOK)","Economia e Finanças Públicas"],"so":{"Economia e Finanças Públicas":RE_RFB_FIN_PUBLICAS}},
+ {"n":"Fluência em Dados","p":"I","pts":15,"sR":0,"sA":0,"m":["TI - Banco de Dados","Banco de Dados","TI - Segurança da Informação","Segurança da Informação","TI - Ciência de Dados e Inteligência Artificial","Governança de Dados","Informática"]},
+ {"n":"Contabilidade Geral","p":"II","pts":10,"sR":0,"sA":0,"m":["Contabilidade Geral","Contabilidade"],"so":{"Contabilidade Geral":naoCasa(RE_RFB_CONTAB_AVANCADA),"Contabilidade":naoCasa(RE_RFB_CONTAB_AVANCADA)}},
+ {"n":"Direito Tributário e Previdenciário","p":"II","pts":16,"sR":0,"sA":0,"m":["Direito Tributário","Direito Previdenciário"]},
+ {"n":"Legislação Tributária","p":"II","pts":14,"sR":0,"sA":0,"m":["Legislação Tributária Federal","Reforma Tributária"],"so":{"Legislação Tributária Federal":naoCasa(RE_RFB_ICMS_ISS)}},
+ {"n":"Legislação Aduaneira","p":"II","pts":14,"sR":0,"sA":0,"m":["Legislação Aduaneira","Zona Franca de Manaus"],"so":{"Zona Franca de Manaus":naoCasa(RE_RFB_ICMS_ISS)}},
+ // fora do programa de Analista — peso mínimo
+ {"n":"Contabilidade avançada (outros concursos)","p":"II","pts":3,"sR":0,"sA":0,"m":["Contabilidade Geral","Contabilidade","Contabilidade de Custos","Análise de Demonstrações Contábeis"]},
+ {"n":"Economia (micro e macro)","p":"I","pts":2,"man":true,"sR":0,"sA":0,"m":["Economia e Finanças Públicas"]},
+ {"n":"ICMS, ISS e legislação estadual/municipal","p":"II","pts":2,"man":true,"sR":0,"sA":0,"m":["Legislação Tributária Federal","Zona Franca de Manaus","Legislação Tributária dos Estados e do Distrito Federal","Legislação Tributária dos Municípios","LTM (Manaus)","Direito Tributário Municipal"]},
+ {"n":"Outras matérias (fora do programa)","p":"II","pts":2,"man":true,"todas":true,"sR":0,"sA":0,"m":["Direito Civil","Direito Empresarial (Comercial)","Auditoria Privada","Auditoria Governamental e Controle","AFO, Direito Financeiro e Contabilidade Pública","Matemática Financeira","Direito Digital"]}
+];
 if(perfilAtivo()==='sefaz')EDITAL.splice(0,EDITAL.length,...EDITAL_SEFAZ);
+else if(perfilAtivo()==='rfb_at')EDITAL.splice(0,EDITAL.length,...EDITAL_RFB_AT);
+// Disciplina do perfil para uma questão (matéria + subtema). Sem "so" no perfil, é o mesmo
+// casamento por matéria de sempre (SEFAZ e Manaus não mudam).
+function entradaEdital(materia,subtema){
+  const m=(materia||'').trim(),s=(subtema||'').trim();
+  return EDITAL.find(d=>d.m.includes(m)&&(!d.so||!d.so[m]||d.so[m].test(s)))||EDITAL.find(d=>d.todas)||null;
+}
 const META_PADRAO={alvo:0.80,pisoProva:0.60};
 // Matéria vazia ("") não conta como fora do edital — é questão sem matéria
 // identificada (falha de import), não questão de outro concurso; suspender ela
 // escondia um problema de parsing em vez de mostrar.
 const MATS_EDITAL=new Set(EDITAL.flatMap(d=>d.m));
-function materiaForaDoEdital(m){m=(m||'').trim();return m!==''&&!MATS_EDITAL.has(m);}
+function materiaForaDoEdital(m){m=(m||'').trim();return m!==''&&!MATS_EDITAL.has(m)&&!EDITAL.some(d=>d.todas);}
 
 // ===== UNIFICAÇÃO DE MATÉRIAS DUPLICADAS =====
 // Questões de editais diferentes às vezes chegam com nomes de matéria diferentes
@@ -3357,9 +3399,8 @@ function unificarMaterias(mapa){
 // Antes a fila só olhava atraso e intercalava por CONTAGEM de grupo — um assunto
 // com banco enorme dominava a sessão só por volume, não por importância real.
 const PESO_MAX_EDITAL=Math.max(...EDITAL.map(d=>d.pts));
-function pesoDaMateria(materia){
-  const m=(materia||'').trim();
-  const d=EDITAL.find(d=>d.m.includes(m));
+function pesoDaMateria(materia,subtema){
+  const d=entradaEdital(materia,subtema);
   // Fora do edital (matéria "órfã", não mapeada em nenhum bloco de prova):
   // peso médio-baixo — não some da fila, mas também não briga à toa com o que pontua.
   return d?d.pts/PESO_MAX_EDITAL:0.4;
@@ -3397,8 +3438,8 @@ function taxaErroAjustada(ac,er){
 }
 // A qual DISCIPLINA do edital a matéria pertence. É o mesmo casamento que
 // pesoDaMateria() faz; aqui devolve o nome, para servir de chave de agrupamento.
-function disciplinaDaMateria(materia){
-  const d=EDITAL.find(d=>d.m.includes((materia||'').trim()));
+function disciplinaDaMateria(materia,subtema){
+  const d=entradaEdital(materia,subtema);
   return d?d.n:'(fora do edital)';
 }
 // A fatia responde "o quanto este subtema representa do que a banca cobra".
@@ -3481,7 +3522,7 @@ function estatisticasPorAssunto(){
     if(q.fonte==='tec'){
       o.banca++;
       porMateria.set(materia,(porMateria.get(materia)||0)+1);
-      const disc=disciplinaDaMateria(materia);
+      const disc=disciplinaDaMateria(materia,subtema);
       porDisciplina.set(disc,(porDisciplina.get(disc)||0)+1);
       if(!subsDaDisciplina.has(disc))subsDaDisciplina.set(disc,new Set());
       subsDaDisciplina.get(disc).add(k);
@@ -3492,7 +3533,7 @@ function estatisticasPorAssunto(){
   porAssunto.forEach((o,k)=>{
     const materia=k.split('§')[0];
     const totalMateria=porMateria.get(materia)||0;
-    const disc=disciplinaDaMateria(materia);
+    const disc=disciplinaDaMateria(materia,k.split('§')[1]);
     const totalDisc=porDisciplina.get(disc)||0;
     const nSubs=(subsDaDisciplina.has(disc)?subsDaDisciplina.get(disc).size:0)||1;
     // 30/11: erro RECENTE do assunto (últimas ERRO_RECENTE_N respostas do registro), quando houver
@@ -3590,6 +3631,7 @@ const FATOR_POR_PROVA_FISCAL=0.10, TETO_PROVAS_FISCAIS=5, FATOR_FORA_DO_PERFIL=0
 // (bloco de Economia do Anexo III): ficam neutros, sem bônus e sem rebaixamento.
 const ASSUNTOS_NEUTROS_EDITAL=new Set(['Conceitos e Identidades Macroeconômicos','Teoria Quantitativa da Moeda','Concorrência Monopolística','Escassez, Escolha e Custo de Oportunidade','Modelo de Solow','Crescimento Endógeno e Outros Modelos','Política Fiscal','Política Monetária','Regimes Cambiais','Informações Assimétricas','Elasticidade Preço da Oferta','Funções e Atributos da Moeda','Curva de Possibilidades de Produção'].map(x=>'Economia e Finanças Públicas§'+x));
 function fatorAssuntoFiscal(q){
+  if(perfilAtivo()==='rfb_at')return 1;   // 06/12: o mapa é de provas FCC; a RFB é FGV
   const m=(q.materia||'').trim();
   if(!MATERIAS_COM_MAPA_FISCAL.has(m))return 1;
   const n=ASSUNTOS_FISCAIS[m+'§'+(q.subtema||'').trim()];
@@ -3672,7 +3714,7 @@ function calcScore(q,statsMap){
   const atrasoNorm=Math.min(Math.max(diasAtraso(q),0),60)/60; // achata em 60 dias; "nunca estudada" (9999) vira teto sozinho
   const k=(q.materia||'—').trim()+'§'+(q.subtema||'—').trim();
   const st=statsMap.get(k)||{taxaErro:0.5,fatiaMateria:1};
-  const importancia=pesoDaMateria(q.materia)*st.fatiaMateria;
+  const importancia=pesoDaMateria(q.materia,q.subtema)*st.fatiaMateria;
 
   // erro ajustado vira MULTIPLICADOR (0,5x a ~1,5x) sobre a importância — nunca
   // uma parcela própria do score, senão erro alto em matéria de peso baixo volta
@@ -3828,9 +3870,21 @@ function dadosMeta(){
     porMatIA.set(m,o);
   });
   const usadas=new Set();
+  // 06/12: perfil com recorte por subtema ("so", perfil RFB) soma por QUESTÃO, para a mesma
+  // matéria não contar em duas disciplinas. Sem recorte, a soma por matéria de sempre.
+  const comRecorte=EDITAL.some(d=>d.so||d.todas);
+  const porDiscQ=new Map();
+  if(comRecorte)questions.forEach(q=>{
+    if(q.suspensa)return;const tec=(q.fonte||'ia')==='tec';
+    const n=disciplinaDaMateria(q.materia,q.subtema);const o=porDiscQ.get(n)||{ac:0,er:0,qtd:0,foraQtd:0,foraResp:0};
+    if(tec){o.ac+=q.acertos||0;o.er+=q.erros||0;o.qtd++;usadas.add((q.materia||'').trim());}
+    else{o.foraQtd++;o.foraResp+=(q.acertos||0)+(q.erros||0);}
+    porDiscQ.set(n,o);
+  });
   const linhas=EDITAL.map(d=>{
     let ac=0,er=0,qtd=0,foraQtd=0,foraResp=0;
-    d.m.forEach(m=>{
+    if(comRecorte){const o=porDiscQ.get(d.n);if(o)({ac,er,qtd,foraQtd,foraResp}=o);}
+    else d.m.forEach(m=>{
       const o=porMat.get(m);if(o){ac+=o.ac;er+=o.er;qtd+=o.qtd;usadas.add(m);}
       const oi=porMatIA.get(m);if(oi){foraQtd+=oi.qtd;foraResp+=oi.resp;}
     });
@@ -3852,7 +3906,7 @@ function dadosMeta(){
     if(m)porMatTodas.set(m,(porMatTodas.get(m)||0)+1);
   });
   const matsEdital=new Set(EDITAL.flatMap(d=>d.m));
-  const orfasIA=[...porMatTodas.entries()].filter(([m])=>!matsEdital.has(m)&&!orfas.some(o=>o.m===m)).map(([m,qtd])=>({m,qtd}));
+  const orfasIA=[...porMatTodas.entries()].filter(([m])=>!comRecorte&&!matsEdital.has(m)&&!orfas.some(o=>o.m===m)).map(([m,qtd])=>({m,qtd}));
   return{linhas,orfas:[...orfas,...orfasIA]};
 }
 

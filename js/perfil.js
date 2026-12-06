@@ -10,7 +10,9 @@
 // você faz 10/10 — um corte de 85% dispararia sempre.
 const PERF_MAN_SEMANA=6, PERF_ALARME_N=20, PERF_ALARME_QUEDA=15;
 
-function perfilDisciplinasManutencao(){return perfilAtivo()==='sefaz'?EDITAL.filter(d=>d.man):[];}
+function perfilDisciplinasManutencao(){return perfilPreEdital()?EDITAL.filter(d=>d.man):[];}
+// 06/12: a disciplina é decidida por matéria + subtema (o perfil RFB divide matérias entre disciplinas).
+const perfDiscQ=q=>disciplinaDaMateria(q.materia,q.subtema);
 async function perfilStatusManutencao(){
   const ds=perfilDisciplinasManutencao();if(!ds.length)return[];
   const L=(typeof lerLog==='function')?await lerLog():[];
@@ -18,9 +20,9 @@ async function perfilStatusManutencao(){
   const semana=Date.now()-7*86400000;
   return ds.map(d=>{
     const mats=new Set(d.m);
-    let ac=0,er=0;questions.forEach(q=>{if(mats.has((q.materia||'').trim())){ac+=q.acertos||0;er+=q.erros||0;}});
+    let ac=0,er=0;questions.forEach(q=>{if(perfDiscQ(q)===d.n){ac+=q.acertos||0;er+=q.erros||0;}});
     const base=ac+er?Math.round(100*ac/(ac+er)):null;
-    const meus=L.filter(r=>mats.has((r.materia||'').trim()));
+    const meus=L.filter(r=>perfDiscQ(r)===d.n);
     const comClique=meus.filter(r=>r.acertouClique!==null&&r.acertouClique!==undefined);
     const ult=comClique.slice(-PERF_ALARME_N);
     const recente=ult.length?Math.round(100*ult.filter(r=>r.acertouClique).length/ult.length):null;
@@ -31,7 +33,7 @@ async function perfilStatusManutencao(){
 }
 async function perfilLimitarManutencao(fila,statsMap){
   const st=await perfilStatusManutencao();if(!st.length)return fila;
-  const disc=q=>st.find(s=>s.mats.has((q.materia||'').trim()));
+  const disc=q=>{const n=perfDiscQ(q);return st.find(s=>s.n===n);};
   const usados=new Map();let cortadas=0;
   const out=fila.filter(q=>{
     const s=disc(q);if(!s||s.alarme)return true;
@@ -55,7 +57,9 @@ async function perfilLimitarManutencao(fila,statsMap){
 }
 function perfilTrocar(p){
   if(p===perfilAtivo())return;
-  const txt=p==='sefaz'
+  const txt=p==='rfb_at'
+    ?'Ativar o perfil ANALISTA-TRIBUTÁRIO RFB (FGV)?\n\n• 11 disciplinas do conteúdo programático provisório (27/11/2026), com o nº de questões do edital 2022 como peso\n• Finanças Públicas dentro de Adm. Geral e Pública (micro/macro fica em manutenção)\n• Peso mínimo: Contabilidade avançada; manutenção (cota semanal): Economia micro/macro, ICMS/ISS e as outras matérias\n\nNada é apagado nem reagendado. Dá para voltar ao perfil SEFAZ a qualquer momento.'
+    :p==='sefaz'
     ?'Ativar o perfil PRÉ-EDITAL SEFAZ (FCC)?\n\n• Foco: Direito Tributário + reforma; base: Contabilidade, Português, Economia...\n• Manutenção leve: Auditoria, TI/SQL, Segurança/LGPD (cota semanal + alarme)\n• Matérias fora do perfil (LTM, ZFM, Penal, Processo Civil, Inglês...) ficam pausadas\n\nNada é apagado nem reagendado. Dá para voltar ao perfil ISS Manaus a qualquer momento.'
     :'Voltar ao perfil ISS MANAUS (edital antigo)?\n\nAs matérias pausadas pelo perfil SEFAZ voltam à fila.';
   if(!confirm(txt))return;
@@ -72,19 +76,21 @@ async function perfilRenderCard(){
   el.innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
       <div><div style="font-weight:700;font-size:14px">🧭 Perfil de preparação</div>
-      <div style="font-size:12px;color:var(--muted)">${p==='sefaz'?'Pré-edital SEFAZ (FCC) — pesos estimados das provas recentes; troque pelo edital real quando sair.':'ISS Manaus AFTM (edital de 01/11/2026).'}</div></div>
+      <div style="font-size:12px;color:var(--muted)">${p==='rfb_at'?'Analista-Tributário RFB (FGV) — programa provisório de 27/11/2026; pesos = nº de questões do edital 2022. Troque pelo edital real quando sair.':p==='sefaz'?'Pré-edital SEFAZ (FCC) — pesos estimados das provas recentes; troque pelo edital real quando sair.':'ISS Manaus AFTM (edital de 01/11/2026).'}</div></div>
       <div style="display:flex;gap:8px">
         <button class="btn ${p==='sefaz'?'btn-primary':'btn-outline'} btn-sm" onclick="perfilTrocar('sefaz')">Pré-edital SEFAZ</button>
+        <button class="btn ${p==='rfb_at'?'btn-primary':'btn-outline'} btn-sm" onclick="perfilTrocar('rfb_at')">Analista RFB</button>
         <button class="btn ${p==='manaus'?'btn-primary':'btn-outline'} btn-sm" onclick="perfilTrocar('manaus')">ISS Manaus</button>
       </div>
     </div>
-    ${p==='sefaz'?`
+    ${(p==='sefaz'||p==='rfb_at')?`
     <table class="lupa-tab" style="margin-top:12px"><thead><tr><th>Disciplina</th><th>Faixa</th><th>Peso</th></tr></thead><tbody>
-      ${EDITAL.slice().sort((a,b)=>b.pts-a.pts).map(d=>`<tr><td>${esc(d.n)}</td><td>${d.man?'🔧 manutenção':d.foco?'🎯 foco':'📘 base (mínimo)'}</td><td>${d.pts}</td></tr>`).join('')}
+      ${EDITAL.slice().sort((a,b)=>b.pts-a.pts).map(d=>`<tr><td>${esc(d.n)}</td><td>${d.man?'🔧 manutenção':p==='rfb_at'?(d.pts>=10?'📋 programa':'📘 peso mínimo'):d.foco?'🎯 foco':'📘 base (mínimo)'}</td><td>${d.pts}</td></tr>`).join('')}
     </tbody></table>
     ${st.length?`<div style="font-weight:700;font-size:13px;margin-top:14px">🔧 Manutenção (cota de ${PERF_MAN_SEMANA}/semana · alarme: −${PERF_ALARME_QUEDA} p.p. da sua média nas últimas ${PERF_ALARME_N})</div>
     <table class="lupa-tab"><thead><tr><th>Disciplina</th><th>Sua média</th><th>Últimas ${PERF_ALARME_N}</th><th>Esta semana</th><th>Situação</th></tr></thead><tbody>
       ${st.map(s=>`<tr><td>${esc(s.n)}</td><td>${s.base===null?'—':s.base+'%'}</td><td>${s.recente===null?'—':s.recente+'% <small>('+s.nUlt+')</small>'}</td><td>${s.nSemana}</td><td class="${s.alarme?'ruim':'bom'}">${s.alarme?'🚨 alarme — fila normal':s.nUlt<PERF_ALARME_N?'ok (poucos dados p/ alarme)':'ok'}</td></tr>`).join('')}
     </tbody></table>`:''}
+    ${p==='rfb_at'?(()=>{const noProg=[...materiasPausadas()].filter(m=>{const d=entradaEdital(m,'');return d&&!d.man&&!d.todas&&d.pts>=10;});return noProg.length?`<div style="font-size:12px;margin-top:10px">⚠️ Pausadas por você e que estão no programa do Analista: <b>${noProg.map(esc).join(', ')}</b>. Despause no Banco/Estudar se quiser que entrem na fila.</div>`:'';})():''}
     <div style="font-size:11.5px;color:var(--muted);margin-top:10px">Pausadas pelo perfil (${foraN.size}): ${[...foraN].sort().map(esc).join(', ')||'—'}.</div>`:''}`;
 }
