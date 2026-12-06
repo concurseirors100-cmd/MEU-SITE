@@ -250,9 +250,9 @@ async function renderDashboard(){
       <td>${a.tot?a.vistas:'—'}</td>
       <td>${a.faltam===null?'—':Math.round(a.faltam)+'%'+'<span class="dash-mini"><i style="width:'+a.faltam+'%"></i></span>'}</td>
       <td>${a.resp}</td>
-      <td style="color:${dashCorAcerto(a.pct)};font-weight:700">${dashFmt(a.pct)}</td>
-      <td style="color:${dashCorAcerto(pI(a.ined))};font-weight:700">${dashFmt(pI(a.ined))}${nI(a.ined)?' <small style="color:var(--muted);font-weight:400">('+nI(a.ined)+')</small>':''}</td>
-      <td style="white-space:nowrap">${dashSpark(a.t.pts,a.t.tipo,64,20)}${dashBadge(a.t)}${a.t.b&&a.t.b.length>1?`<button class="dash-btn-curva" onclick="dashToggleCurva(${i})" title="Abrir a curva completa deste assunto">📈</button>`:''}</td>
+      <td style="color:${dashCorAcerto(a.pct)};font-weight:600">${dashFmt(a.pct)}</td>
+      <td style="color:${dashCorAcerto(pI(a.ined))};font-weight:600">${dashFmt(pI(a.ined))}${nI(a.ined)?' <small style="color:var(--muted);font-weight:400">('+nI(a.ined)+')</small>':''}</td>
+      <td style="white-space:nowrap">${dashSpark(a.t.pts,a.t.tipo,64,20)}${dashBadge(a.t)}${a.t.b&&a.t.b.length>1?`<button class="dash-btn-curva" onclick="dashToggleCurva(${i})" title="Abrir a curva completa deste assunto" aria-label="Abrir a curva">${ico('curva')}</button>`:''}</td>
     </tr><tr id="dashx-${i}" style="display:none"><td colspan="8" style="text-align:left;padding:10px 4px 14px"><div id="dashxc-${i}"></div></td></tr>`;
   };
 

@@ -184,7 +184,7 @@ function varBadge(q){
   const p=varPapel(q);if(!p)return;
   const s=document.createElement('span');
   s.className='var-badge';
-  s.textContent=p==='variante'?'🔁 variante (gerada da lei)':'🔁 irmã no lugar de uma revisão';
+  s.textContent=p==='variante'?'variante (gerada da lei)':'irmã no lugar de uma revisão';
   const o=questions.find(x=>x.id===varSubst.get(q.id));
   s.title=(typeof ehQuant==='function'&&ehQuant(o))
     ?'Matemática/Estatística/RL: a questão que venceu hoje foi trocada por outra do mesmo assunto, para você treinar o cálculo e não lembrar a resposta. A original volta depois de '+QUANT_RODIZIO+' trocas.'
@@ -210,7 +210,7 @@ function varExportarPedido(){
   };
   const blob=new Blob([JSON.stringify(pedido,null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`questia-variantes-pedido-${sel.length}q-${today()}.json`;a.click();
-  notify(`📤 Pedido de variantes: ${sel.length} questões`,'ok');
+  notify(`Pedido de variantes: ${sel.length} questões`,'ok');
 }
 function varValida(v){
   if(!v||typeof v.questao!=='string'||!v.questao.trim())return false;
@@ -243,7 +243,7 @@ async function varAplicarLote(d){
   if(!confirm('Importar variantes?\n\n'+lin.join('\n')+'\n\nElas só aparecem no lugar de uma revisão da mesma regra.'))return;
   if(typeof snapshotSeguranca==='function'){try{await snapshotSeguranca('antes de importar variantes');}catch(e){}}
   questions.push(...novas);save();updateSidebar();
-  notify(`🔁 ${novas.length} variantes gravadas`,'ok');
+  notify(`${novas.length} variantes gravadas`,'ok');
   if(typeof renderLupa==='function')renderLupa();
 }
 
@@ -287,20 +287,20 @@ async function varPainelHTML(){
     ${arr.slice(0,40).map(o=>`<tr><td>${esc(o.k)}</td><td>${esc(o.mat)}</td><td>${cel(o.rep,o.rn)}</td><td>${cel(o.nov,o.nnov)}</td><td class="${o.gap>=VAR_FRAGIL_GAP?'ruim':'medio'}">${o.gap>0?'+':''}${o.gap} p.p.</td></tr>`).join('')}</tbody></table>`;
   return `
   <div class="card lupa-card" style="margin-top:14px">
-    <div class="lupa-h">🔁 Revisão com variante <span class="lupa-sub" style="font-weight:400">— ${VAR_MATERIAS.join(' + ')} + reforma em outras matérias (sem ZFM)</span></div>
+    <div class="lupa-h">Revisão com variante <span class="lupa-sub" style="font-weight:400">— ${VAR_MATERIAS.join(' + ')} + reforma em outras matérias (sem ZFM)</span></div>
     <div class="lupa-nums"><div><b>${esc0.length}</b><span>questões no escopo</span></div><div><b>${comDisp}</b><span>com artigo identificado</span></div><div><b>${nVar}</b><span>variantes geradas</span></div><div><b>${nVarPend}</b><span>variantes ainda não vistas</span></div></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <input type="number" id="var-n" class="config-input" value="50" min="1" max="300" style="width:90px">
-      <button class="btn btn-outline btn-sm" onclick="varExportarPedido()">📤 Pedido de variantes</button>
-      <label class="btn btn-outline btn-sm" style="cursor:pointer">📥 Importar variantes<input type="file" accept=".json,application/json" style="display:none" onchange="importarLoteFrag(event)"></label>
+      <button class="btn btn-outline btn-sm" onclick="varExportarPedido()">Pedido de variantes</button>
+      <label class="btn btn-outline btn-sm" style="cursor:pointer">Importar variantes<input type="file" accept=".json,application/json" style="display:none" onchange="importarLoteFrag(event)"></label>
     </div>
     <div class="lupa-sub">Nas revisões de acerto dessas matérias, a questão vencida é trocada por uma irmã do mesmo artigo (ou variante gerada). A original volta depois de ${VAR_RODIZIO} trocas — ou amanhã, se você errar a variante. O pedido prioriza as regras frágeis.</div>
   </div>
   <div class="card lupa-card" style="margin-top:14px">
-    <div class="lupa-h">⚠️ Regras frágeis <span class="lupa-sub" style="font-weight:400">— acerta a questão conhecida, erra a regra em questão nova (diferença ≥ ${VAR_FRAGIL_GAP} p.p., mín. ${VAR_FRAGIL_MIN} respostas de cada lado)</span></div>
+    <div class="lupa-h">Regras frágeis <span class="lupa-sub" style="font-weight:400">— acerta a questão conhecida, erra a regra em questão nova (diferença ≥ ${VAR_FRAGIL_GAP} p.p., mín. ${VAR_FRAGIL_MIN} respostas de cada lado)</span></div>
     ${frageis.length?tab(frageis):`<div class="lupa-sub">Nenhuma regra frágil com dados suficientes ainda. Ela aparece conforme você responde irmãs e variantes.</div>`}
     ${quase.length?`<div class="lupa-h" style="margin-top:14px;font-size:13px">Em observação (diferença ≥ 10 p.p., poucos dados)</div>${tab(quase)}`:''}
     <div class="lupa-sub">"Novas" = primeira resposta a uma questão nunca vista no site (+ variantes). Questões do TEC podem já ter sido vistas lá — por isso as variantes geradas são a medida mais limpa.</div>
   </div>`;
 }
-(function(){const s=document.createElement('style');s.textContent=`.var-badge{display:inline-block;font-size:11px;font-weight:700;color:var(--indigo-text);background:var(--indigo-light);border:1px solid var(--indigo-border);border-radius:6px;padding:1px 7px;margin-left:6px}`;document.head.appendChild(s);})();
+(function(){const s=document.createElement('style');s.textContent=`.var-badge{display:inline-block;font-size:11px;font-weight:600;color:var(--indigo-text);background:var(--indigo-light);border:1px solid var(--indigo-border);border-radius:6px;padding:1px 7px;margin-left:6px}`;document.head.appendChild(s);})();
