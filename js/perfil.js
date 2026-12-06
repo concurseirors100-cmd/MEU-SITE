@@ -51,7 +51,7 @@ async function perfilLimitarManutencao(fila,statsMap){
   const al=st.filter(s=>s.alarme);
   if(al.length){
     const k='questia_perfil_alarme_'+today();
-    try{if(!localStorage.getItem(k)){localStorage.setItem(k,'1');notify(`Manutenção: ${al.map(s=>`${s.n} caiu para ${s.recente}% (sua média: ${s.base}%)`).join(' · ')} — voltou a disputar a fila até se recuperar`,'err');}}catch(e){}
+    try{if(!localStorage.getItem(k)){localStorage.setItem(k,'1');notify(`🚨 Manutenção: ${al.map(s=>`${s.n} caiu para ${s.recente}% (sua média: ${s.base}%)`).join(' · ')} — voltou a disputar a fila até se recuperar`,'err');}}catch(e){}
   }
   return out;
 }
@@ -75,7 +75,7 @@ async function perfilRenderCard(){
   const foraN=p==='sefaz'?new Set(questions.filter(q=>materiaForaDoEdital(q.materia)).map(q=>(q.materia||'').trim())):new Set();
   el.innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-      <div><div style="font-weight:600;font-size:14px">Perfil de preparação</div>
+      <div><div style="font-weight:700;font-size:14px">🧭 Perfil de preparação</div>
       <div style="font-size:12px;color:var(--muted)">${p==='rfb_at'?'Analista-Tributário RFB (FGV) — programa provisório de 27/11/2026; pesos = nº de questões do edital 2022. Troque pelo edital real quando sair.':p==='sefaz'?'Pré-edital SEFAZ (FCC) — pesos estimados das provas recentes; troque pelo edital real quando sair.':'ISS Manaus AFTM (edital de 01/11/2026).'}</div></div>
       <div style="display:flex;gap:8px">
         <button class="btn ${p==='sefaz'?'btn-primary':'btn-outline'} btn-sm" onclick="perfilTrocar('sefaz')">Pré-edital SEFAZ</button>
@@ -85,12 +85,12 @@ async function perfilRenderCard(){
     </div>
     ${(p==='sefaz'||p==='rfb_at')?`
     <table class="lupa-tab" style="margin-top:12px"><thead><tr><th>Disciplina</th><th>Faixa</th><th>Peso</th></tr></thead><tbody>
-      ${EDITAL.slice().sort((a,b)=>b.pts-a.pts).map(d=>`<tr><td>${esc(d.n)}</td><td>${d.man?'manutenção':p==='rfb_at'?(d.pts>=10?'programa':'peso mínimo'):d.foco?'foco':'base (mínimo)'}</td><td>${d.pts}</td></tr>`).join('')}
+      ${EDITAL.slice().sort((a,b)=>b.pts-a.pts).map(d=>`<tr><td>${esc(d.n)}</td><td>${d.man?'🔧 manutenção':p==='rfb_at'?(d.pts>=10?'📋 programa':'📘 peso mínimo'):d.foco?'🎯 foco':'📘 base (mínimo)'}</td><td>${d.pts}</td></tr>`).join('')}
     </tbody></table>
-    ${st.length?`<div style="font-weight:600;font-size:13px;margin-top:14px">Manutenção (cota de ${PERF_MAN_SEMANA}/semana · alarme: −${PERF_ALARME_QUEDA} p.p. da sua média nas últimas ${PERF_ALARME_N})</div>
+    ${st.length?`<div style="font-weight:700;font-size:13px;margin-top:14px">🔧 Manutenção (cota de ${PERF_MAN_SEMANA}/semana · alarme: −${PERF_ALARME_QUEDA} p.p. da sua média nas últimas ${PERF_ALARME_N})</div>
     <table class="lupa-tab"><thead><tr><th>Disciplina</th><th>Sua média</th><th>Últimas ${PERF_ALARME_N}</th><th>Esta semana</th><th>Situação</th></tr></thead><tbody>
-      ${st.map(s=>`<tr><td>${esc(s.n)}</td><td>${s.base===null?'—':s.base+'%'}</td><td>${s.recente===null?'—':s.recente+'% <small>('+s.nUlt+')</small>'}</td><td>${s.nSemana}</td><td class="${s.alarme?'ruim':'bom'}">${s.alarme?'alarme — fila normal':s.nUlt<PERF_ALARME_N?'ok (poucos dados p/ alarme)':'ok'}</td></tr>`).join('')}
+      ${st.map(s=>`<tr><td>${esc(s.n)}</td><td>${s.base===null?'—':s.base+'%'}</td><td>${s.recente===null?'—':s.recente+'% <small>('+s.nUlt+')</small>'}</td><td>${s.nSemana}</td><td class="${s.alarme?'ruim':'bom'}">${s.alarme?'🚨 alarme — fila normal':s.nUlt<PERF_ALARME_N?'ok (poucos dados p/ alarme)':'ok'}</td></tr>`).join('')}
     </tbody></table>`:''}
-    ${p==='rfb_at'?(()=>{const noProg=[...materiasPausadas()].filter(m=>{const d=entradaEdital(m,'');return d&&!d.man&&!d.todas&&d.pts>=10;});return noProg.length?`<div style="font-size:12px;margin-top:10px">Pausadas por você e que estão no programa do Analista: <b>${noProg.map(esc).join(', ')}</b>. Despause no Banco/Estudar se quiser que entrem na fila.</div>`:'';})():''}
+    ${p==='rfb_at'?(()=>{const noProg=[...materiasPausadas()].filter(m=>{const d=entradaEdital(m,'');return d&&!d.man&&!d.todas&&d.pts>=10;});return noProg.length?`<div style="font-size:12px;margin-top:10px">⚠️ Pausadas por você e que estão no programa do Analista: <b>${noProg.map(esc).join(', ')}</b>. Despause no Banco/Estudar se quiser que entrem na fila.</div>`:'';})():''}
     <div style="font-size:11.5px;color:var(--muted);margin-top:10px">Pausadas pelo perfil (${foraN.size}): ${[...foraN].sort().map(esc).join(', ')||'—'}.</div>`:''}`;
 }

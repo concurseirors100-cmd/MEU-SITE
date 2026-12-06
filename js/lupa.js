@@ -29,7 +29,7 @@ async function salvarFragmentos(){
   try{
     if(idbOk)await idbGravar(ST_META,fragmentos,'fragmentos');
     else localStorage.setItem('questia_fragmentos',JSON.stringify(fragmentos));
-  }catch(e){notify('Falha ao salvar os itens da Lupa: '+(e&&e.message||e),'err');}
+  }catch(e){notify('❌ Falha ao salvar os itens da Lupa: '+(e&&e.message||e),'err');}
 }
 
 // ---------- 1) "Como acertei?" ----------
@@ -127,7 +127,7 @@ function exportarLoteFrag(){
   const blob=new Blob([JSON.stringify(payload,null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download=`questia-fragmentos-pedido-${seq}-${itens.length}q-${today()}.json`;document.body.appendChild(a);a.click();a.remove();
-  notify(`${nome}: ${itens.length} questões exportadas para fragmentar`,'ok');
+  notify(`📤 ${nome}: ${itens.length} questões exportadas para fragmentar`,'ok');
   renderLupa();
 }
 function normFrag(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();}
@@ -172,7 +172,7 @@ async function aplicarLoteLei(d){
   if(!novos.length){alert('Nada a gravar:\n\n'+lin.join('\n'));return;}
   if(!confirm('Importar itens de lei nova?\n\n'+lin.join('\n')))return;
   fragmentos.push(...novos);await salvarFragmentos();
-  notify(`${novos.length} itens de ${lei} gravados na Lupa`,'ok');
+  notify(`🔬 ${novos.length} itens de ${lei} gravados na Lupa`,'ok');
   renderLupa();
 }
 async function aplicarLoteFrag(d){
@@ -216,7 +216,7 @@ async function aplicarLoteFrag(d){
   save();
   const saiu=new Set(okIds.map(o=>String(o.q.id)));
   salvarLotesFrag(lerLotesFrag().map(l=>({...l,ids:(l.ids||[]).filter(id=>!saiu.has(String(id)))})).filter(l=>l.ids.length));
-  notify(`${novos.length} itens gravados na Lupa`,'ok');
+  notify(`🔬 ${novos.length} itens gravados na Lupa`,'ok');
   renderLupa();
 }
 
@@ -264,7 +264,7 @@ function fragMontarFila(){
 async function lupaIniciarSessao(){
   await carregarFragmentos();
   fragFila=fragMontarFila();fragIdx=0;fragSess={ok:0,er:0};
-  if(!fragFila.length){notify('Nenhum item vencido agora ','ok');return;}
+  if(!fragFila.length){notify('Nenhum item vencido agora 🎉','ok');return;}
   document.getElementById('lupa-painel').style.display='none';
   document.getElementById('lupa-sessao').style.display='block';
   lupaMostrarItem();
@@ -283,7 +283,7 @@ function lupaMostrarItem(){
   }
   const L=i=>String.fromCharCode(65+i);
   box.innerHTML=`
-    <div class="lupa-top"><span class="lupa-disp">${esc(f.dispositivo)}</span><span class="lupa-cont">${fragIdx+1}/${fragFila.length}</span></div>
+    <div class="lupa-top"><span class="lupa-disp">📍 ${esc(f.dispositivo)}</span><span class="lupa-cont">${fragIdx+1}/${fragFila.length}</span></div>
     <div class="lupa-enun">${esc(f.enunciado)}</div>
     <div class="lupa-alts">${f.alternativas.map((a,i)=>`<button class="lupa-alt" data-i="${i}" onclick="lupaResponder(${i})"><b>${f.tipo==='ce'?'':L(i)+')'}</b> ${esc(a)}</button>`).join('')}</div>
     <div id="lupa-fb"></div>`;
@@ -297,10 +297,10 @@ function lupaResponder(i){
   const orig=f.origem==='lei'?`Fonte: texto da ${esc(f.lei||'lei')}${f.subtema?' · '+esc(f.subtema):''}`
     :`Questão de origem: ${esc((q&&q.banca)||'')} · ${esc(f.subtema||f.materia)} · id ${esc(String(f.qid))}`;
   document.getElementById('lupa-fb').innerHTML=`
-    <div class="lupa-exp ${ok?'ok':'er'}"><b>${ok?'Certo':'Errado'}</b> — ${esc(f.explicacao||'')}</div>
+    <div class="lupa-exp ${ok?'ok':'er'}"><b>${ok?'✓ Certo':'✗ Errado'}</b> — ${esc(f.explicacao||'')}</div>
     <div class="lupa-orig">${orig}</div>
     <div class="lupa-acoes">${ok
-      ?`<button class="btn btn-outline btn-sm" onclick="lupaAvaliar('duvida')">~ Acertei na dúvida <span class="lupa-k">2</span></button><button class="btn btn-primary btn-sm" onclick="lupaAvaliar('sabia')">Sabia → <span class="lupa-k">Enter</span></button>`
+      ?`<button class="btn btn-outline btn-sm" onclick="lupaAvaliar('duvida')">~ Acertei na dúvida <span class="lupa-k">2</span></button><button class="btn btn-primary btn-sm" onclick="lupaAvaliar('sabia')">✓ Sabia → <span class="lupa-k">Enter</span></button>`
       :`<button class="btn btn-primary btn-sm" onclick="lupaAvaliar('erro')">Próximo → <span class="lupa-k">Enter</span></button>`}</div>`;
 }
 // Agendamento próprio e simples (não usa o SM-2 das questões).
@@ -366,31 +366,31 @@ async function renderLupa(){
   el.innerHTML=`
   <div class="lupa-grid">
     <div class="card lupa-card">
-      <div class="lupa-h">Itens para revisar</div>
+      <div class="lupa-h">▶ Itens para revisar</div>
       <div class="lupa-big">${venc}<span> vencidos de ${fragmentos.length}</span></div>
       <button class="btn btn-primary" ${venc?'':'disabled'} onclick="lupaIniciarSessao()">Estudar itens (até ${LUPA_SESSAO_MAX})</button>
       <div class="lupa-sub">Teclas: 1–6 ou A–F respondem · Enter = próximo · 2 = acertei na dúvida</div>
     </div>
     <div class="card lupa-card">
-      <div class="lupa-h">Fragmentar questões</div>
+      <div class="lupa-h">✂️ Fragmentar questões</div>
       <div class="lupa-sub" style="margin-top:0">Escopo: ${LUPA_MATERIAS.join(', ')}.</div>
       <div class="lupa-nums"><div><b>${cand.length}</b><span>prontas para fragmentar</span></div><div><b>${lotes.reduce((s,l)=>s+l.ids.length,0)}</b><span>aguardando retorno</span></div><div><b>${frag}</b><span>já fragmentadas</span></div></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <input type="number" id="frag-n" class="config-input" value="60" min="1" max="300" style="width:90px">
-        <button class="btn btn-outline btn-sm" onclick="exportarLoteFrag()">Exportar pedido</button>
-        <label class="btn btn-outline btn-sm" style="cursor:pointer">Importar resposta<input type="file" accept=".json,application/json" style="display:none" onchange="importarLoteFrag(event)"></label>
+        <button class="btn btn-outline btn-sm" onclick="exportarLoteFrag()">📤 Exportar pedido</button>
+        <label class="btn btn-outline btn-sm" style="cursor:pointer">📥 Importar resposta<input type="file" accept=".json,application/json" style="display:none" onchange="importarLoteFrag(event)"></label>
       </div>
-      <div class="lupa-sub">O mesmo importa itens de <b>lei nova</b> (gerados do texto da lei, sem questão de origem).${(()=>{const l={};fragmentos.forEach(f=>{if(f.origem==='lei')l[f.lei]=(l[f.lei]||0)+1;});const k=Object.keys(l);return k.length?' Já na Lupa: '+k.map(x=>esc(x)+' ('+l[x]+')').join(', ')+'.':'';})()}</div>
+      <div class="lupa-sub">O mesmo 📥 importa itens de <b>lei nova</b> (gerados do texto da lei, sem questão de origem).${(()=>{const l={};fragmentos.forEach(f=>{if(f.origem==='lei')l[f.lei]=(l[f.lei]||0)+1;});const k=Object.keys(l);return k.length?' Já na Lupa: '+k.map(x=>esc(x)+' ('+l[x]+')').join(', ')+'.':'';})()}</div>
       ${lotes.length?`<div class="lupa-lotes">${lotes.map(l=>`<div><span><b>${esc(l.nome)}</b> · ${l.ids.length} questões · ${new Date(l.criadoEm).toLocaleDateString('pt-BR')}</span><button class="btn btn-ghost btn-sm" onclick="liberarLoteFrag('${esc(l.nome).replace(/'/g,"\\'")}')">liberar</button></div>`).join('')}</div>`:''}
     </div>
     <div class="card lupa-card">
-      <div class="lupa-h">De onde vêm as candidatas (escopo)</div>
+      <div class="lupa-h">🎯 De onde vêm as candidatas (escopo)</div>
       <div class="lupa-nums"><div><b>${como.erro}</b><span>com erro</span></div><div><b>${como.dificil}</b><span>acertou no Difícil</span></div><div><b>${como.bom}</b><span>Bom ${LUPA_BOM_MIN}x ou mais</span></div></div>
       <div class="lupa-sub">Vem do botão de avaliação: Errei → Difícil → Bom repetido. Fácil e Dominada contam como certeza.</div>
     </div>
   </div>
   <div class="card lupa-card" style="margin-top:14px">
-    <div class="lupa-h">Acerto por dispositivo <span class="lupa-sub" style="font-weight:400">— pior primeiro</span></div>
+    <div class="lupa-h">🔬 Acerto por dispositivo <span class="lupa-sub" style="font-weight:400">— pior primeiro</span></div>
     ${linhas.length?`<table class="lupa-tab"><thead><tr><th>Dispositivo</th><th>Matéria</th><th>Itens</th><th>Acerto</th><th>Vencidos</th></tr></thead><tbody>
       ${linhas.slice(0,60).map(o=>`<tr><td>${esc(o.k)}</td><td>${esc(o.mat||'')}</td><td>${o.n}</td><td class="${o.p===null?'':o.p<60?'ruim':o.p<85?'medio':'bom'}">${o.p===null?'—':o.p+'%'} <small>(${o.a}✓ ${o.e}✗)</small></td><td>${o.v}</td></tr>`).join('')}
     </tbody></table>${linhas.length>60?`<div class="lupa-sub">+${linhas.length-60} dispositivos</div>`:''}`
@@ -403,24 +403,24 @@ async function renderLupa(){
 (function(){const s=document.createElement('style');s.textContent=`
 #fc-como{display:none;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 10px;font-size:12px;color:var(--muted)}
 #fc-como button{background:var(--surface2);border:1.5px solid var(--border);border-radius:20px;padding:5px 12px;font-family:'Outfit',sans-serif;font-size:12px;color:var(--ink2);cursor:pointer}
-#fc-como button.on{border-color:var(--accent2);background:var(--blue-light);color:var(--blue-text);font-weight:600}
+#fc-como button.on{border-color:var(--accent2);background:var(--blue-light);color:var(--blue-text);font-weight:700}
 .lupa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
 .lupa-card{padding:18px}
-.lupa-h{font-weight:600;font-size:14px;margin-bottom:10px}
-.lupa-big{font-size:34px;font-weight:600;margin-bottom:10px}.lupa-big span{font-size:13px;font-weight:400;color:var(--muted)}
+.lupa-h{font-weight:700;font-size:14px;margin-bottom:10px}
+.lupa-big{font-size:34px;font-weight:800;margin-bottom:10px}.lupa-big span{font-size:13px;font-weight:400;color:var(--muted)}
 .lupa-sub{font-size:11.5px;color:var(--muted);margin-top:8px}
 .lupa-nums{display:flex;gap:16px;margin:8px 0 12px}.lupa-nums div{display:flex;flex-direction:column}.lupa-nums b{font-size:20px}.lupa-nums span{font-size:11px;color:var(--muted)}
 .lupa-lotes{margin-top:10px;font-size:12px}.lupa-lotes div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--border)}
 .lupa-tab{width:100%;border-collapse:collapse;font-size:12.5px}.lupa-tab th{text-align:left;color:var(--muted);font-weight:600;padding:6px;border-bottom:1px solid var(--border)}
-.lupa-tab td{padding:6px;border-bottom:1px solid var(--border)}.lupa-tab td.ruim{color:var(--red-text);font-weight:600}.lupa-tab td.medio{color:var(--yellow-text);font-weight:600}.lupa-tab td.bom{color:var(--green);font-weight:600}
+.lupa-tab td{padding:6px;border-bottom:1px solid var(--border)}.lupa-tab td.ruim{color:var(--red-text);font-weight:700}.lupa-tab td.medio{color:var(--yellow-text);font-weight:700}.lupa-tab td.bom{color:var(--green);font-weight:700}
 #lupa-item{max-width:760px;margin:0 auto;padding:22px}
-.lupa-top{display:flex;justify-content:space-between;gap:10px;margin-bottom:12px}.lupa-disp{font-size:12px;font-weight:600;color:var(--indigo-text);background:var(--indigo-light);border:1px solid var(--indigo-border);border-radius:6px;padding:3px 8px}.lupa-cont{font-size:12px;color:var(--muted)}
+.lupa-top{display:flex;justify-content:space-between;gap:10px;margin-bottom:12px}.lupa-disp{font-size:12px;font-weight:700;color:var(--indigo-text);background:var(--indigo-light);border:1px solid var(--indigo-border);border-radius:6px;padding:3px 8px}.lupa-cont{font-size:12px;color:var(--muted)}
 .lupa-enun{font-size:15.5px;line-height:1.5;margin-bottom:14px}
 .lupa-alts{display:flex;flex-direction:column;gap:8px}
 .lupa-alt{text-align:left;background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;padding:10px 12px;font-family:'Outfit',sans-serif;font-size:14px;color:var(--ink);cursor:pointer}
 .lupa-alt:hover:not(:disabled){border-color:var(--ink2)}.lupa-alt.certa{border-color:var(--green);background:var(--green-light)}.lupa-alt.errada{border-color:var(--accent);background:var(--red-light)}.lupa-alt.apagada{opacity:.55}
 .lupa-exp{margin-top:14px;padding:10px 12px;border-radius:8px;font-size:13.5px;line-height:1.5}.lupa-exp.ok{background:var(--green-light)}.lupa-exp.er{background:var(--red-light)}
 .lupa-orig{font-size:11px;color:var(--muted);margin-top:6px}
-.lupa-acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}.lupa-k{font-size:11px;opacity:.6;margin-left:4px}
+.lupa-acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}.lupa-k{font-size:10px;opacity:.6;margin-left:4px}
 .lupa-fim{text-align:center;padding:30px;font-size:15px}
 `;document.head.appendChild(s);})();

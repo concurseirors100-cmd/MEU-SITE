@@ -178,7 +178,7 @@ function cfgRev(){try{return Object.assign({},REV_PADRAO,JSON.parse(localStorage
 function salvarCfgRev(c){localStorage.setItem('questia_rev_cfg',JSON.stringify(c));}
 let cards=[];
 function loadCards(){try{cards=JSON.parse(localStorage.getItem('questia_cards')||'[]');}catch(e){cards=[];}}
-function saveCards(){try{localStorage.setItem('questia_cards',JSON.stringify(cards));}catch(e){notify('Falha ao salvar os cards (armazenamento cheio?)','err');}}
+function saveCards(){try{localStorage.setItem('questia_cards',JSON.stringify(cards));}catch(e){notify('❌ Falha ao salvar os cards (armazenamento cheio?)','err');}}
 function histRev(){try{return JSON.parse(localStorage.getItem('questia_rev_hist')||'{}');}catch(e){return{};}}
 function salvarHistRev(h){localStorage.setItem('questia_rev_hist',JSON.stringify(h));}
 
@@ -219,7 +219,7 @@ function gerarCardsDisponiveis(){
     novos.push({origem:chave, tipo:'leech',
       materia:q.materia||'', subtema:q.subtema||'',
       frente:revCortar(q.questao,REV_LIM_FRENTE),
-      verso:revCortar(''+gab+(com?'\n\n'+com:''),REV_LIM_VERSO), refId:q.id, errosOrigem:q.erros||0});
+      verso:revCortar('✔ '+gab+(com?'\n\n'+com:''),REV_LIM_VERSO), refId:q.id, errosOrigem:q.erros||0});
   });
   return novos;
 }
@@ -233,7 +233,7 @@ function criarCards(){
   },n)));
   saveCards();renderRevisao();
   const nR=novos.filter(n=>n.tipo==='resumo').length, nL=novos.length-nR;
-  notify(`${novos.length} cards criados (${nR} de resumos, ${nL} de questões que você mais erra)`,'ok');
+  notify(`✓ ${novos.length} cards criados (${nR} de resumos, ${nL} de questões que você mais erra)`,'ok');
 }
 
 // ===== AGENDAMENTO =====
@@ -294,11 +294,11 @@ function renderRevisao(){
   document.getElementById('rev-total').textContent=ativos;
   const br=document.getElementById('rev-refinar-btn');
   if(br){const pend=cards.filter(c=>!c.arquivado&&!c.refinado).length;
-    br.textContent=pend?`Refinar ${pend} com IA`:(cards.filter(c=>!c.arquivado).length?'Tudo refinado':'Refinar com IA');
+    br.textContent=pend?`✨ Refinar ${pend} com IA`:(cards.filter(c=>!c.arquivado).length?'✨ Tudo refinado':'✨ Refinar com IA');
     br.disabled=!pend||!getApiKey();
     br.title=getApiKey()?'Reescreve com IA os cards ainda não refinados':'Configure a chave da Anthropic no topo para habilitar';}
   const bt=document.getElementById('rev-gerar-btn');
-  bt.textContent=disp?`Criar ${disp} card(s) novo(s)`:'Nenhum card novo disponível';
+  bt.textContent=disp?`✨ Criar ${disp} card(s) novo(s)`:'✨ Nenhum card novo disponível';
   bt.disabled=!disp;
   // tirinha dos últimos 7 dias
   const pontos=[];const d=new Date(hoje+'T00:00:00');d.setDate(d.getDate()-6);
@@ -314,25 +314,25 @@ function mostrarCard(){
   if(revIdx>=revFila.length){
     const feitos=histRev()[today()]||0;
     box.innerHTML=feitos>=cfg.meta
-      ? `<div class="empty-state"><div class="empty-icon"></div><div class="empty-title">Meta de hoje batida</div>
+      ? `<div class="empty-state"><div class="empty-icon">✅</div><div class="empty-title">Meta de hoje batida</div>
          <div class="empty-sub">${feitos} cards. Volte amanhã — o que você revisou hoje já tem data marcada para voltar sozinho.</div></div>`
       : (cards.filter(c=>!c.arquivado).length
-        ? `<div class="empty-state"><div class="empty-icon"></div><div class="empty-title">Nada vencido agora</div>
+        ? `<div class="empty-state"><div class="empty-icon">🌱</div><div class="empty-title">Nada vencido agora</div>
            <div class="empty-sub">Seus cards estão em dia. Os próximos voltam conforme o agendamento — não precisa forçar.</div></div>`
-        : `<div class="empty-state"><div class="empty-icon"></div><div class="empty-title">Nenhum card ainda</div>
+        : `<div class="empty-state"><div class="empty-icon">🎴</div><div class="empty-title">Nenhum card ainda</div>
            <div class="empty-sub">Clique em <strong>Criar cards</strong> acima. Eles saem das suas anotações em Resumos e das questões que você mais erra.</div></div>`);
     return;
   }
   const c=revFila[revIdx];
   const tag=c.tipo==='resumo'
-    ?'<span class="tag" style="background:var(--blue-light);color:var(--blue-text);border:1px solid var(--blue-border)">seu resumo</span>'
-    :'<span class="tag" style="background:var(--yellow-light);color:var(--yellow-text);border:1px solid rgba(217,119,6,.3)">questão que você erra'+(c.errosOrigem?' ('+c.errosOrigem+'×)':'')+'</span>';
+    ?'<span class="tag" style="background:var(--blue-light);color:var(--blue-text);border:1px solid var(--blue-border)">🗒️ seu resumo</span>'
+    :'<span class="tag" style="background:var(--yellow-light);color:var(--yellow-text);border:1px solid rgba(217,119,6,.3)">🔁 questão que você erra'+(c.errosOrigem?' ('+c.errosOrigem+'×)':'')+'</span>';
   const cabecalho=`
     <div class="rev-tags">
       ${c.materia?`<span class="tag tag-materia">${esc(c.materia)}</span>`:''}
       ${c.subtema?`<span class="tag" style="background:var(--surface2);color:var(--ink2);border:1px solid var(--border2)">${esc(c.subtema)}</span>`:''}
       ${tag}
-      ${c.refinado?'<span class="tag" style="background:var(--surface2);color:var(--green);border:1px solid var(--border2)">refinado</span>':''}
+      ${c.refinado?'<span class="tag" style="background:var(--surface2);color:var(--green);border:1px solid var(--border2)">✨ refinado</span>':''}
     </div>`;
   box.innerHTML=`
     <div class="rev-contador">${revIdx+1} de ${revFila.length}</div>
@@ -355,9 +355,9 @@ function mostrarCard(){
       <button class="btn btn-primary" onclick="responderCard(2)">Fácil <kbd>3</kbd></button>
       <span style="flex:1"></span>
       ${c.refinado
-        ?`<button class="btn btn-outline btn-sm" onclick="desfazerRefino()" title="Volta ao texto original do card">Desfazer refino</button>`
-        :`<button class="btn btn-outline btn-sm" onclick="refinarCardAtual()" title="Reescreve como pergunta curta + resposta direta, com a sua chave da Anthropic">Refinar</button>`}
-      <button class="btn btn-outline btn-sm" onclick="arquivarCard()" title="Tira este card da rotação para sempre — sem apagar o resumo">Dominei</button>
+        ?`<button class="btn btn-outline btn-sm" onclick="desfazerRefino()" title="Volta ao texto original do card">↩ Desfazer refino</button>`
+        :`<button class="btn btn-outline btn-sm" onclick="refinarCardAtual()" title="Reescreve como pergunta curta + resposta direta, com a sua chave da Anthropic">✨ Refinar</button>`}
+      <button class="btn btn-outline btn-sm" onclick="arquivarCard()" title="Tira este card da rotação para sempre — sem apagar o resumo">🎓 Dominei</button>
     </div>`;
   ajustarAlturaCard();
 }
@@ -390,7 +390,7 @@ function responderCard(nota){
   const cfg=cfgRev(),feitos=h[k]||0;
   document.getElementById('rev-meta-feitos').textContent=feitos;
   document.getElementById('rev-barra').style.width=Math.min(100,100*feitos/cfg.meta)+'%';
-  if(feitos===cfg.meta){document.getElementById('rev-streak').textContent=streakRev();notify('Meta de hoje batida — '+cfg.meta+' cards','ok');}
+  if(feitos===cfg.meta){document.getElementById('rev-streak').textContent=streakRev();notify('🔥 Meta de hoje batida — '+cfg.meta+' cards','ok');}
   mostrarCard();
 }
 function arquivarCard(){
@@ -405,7 +405,7 @@ function salvarMetaRev(){
   const c=cfgRev();
   if(v>=1&&v<=60)c.meta=v;
   if(e>=2&&e<=15)c.minErros=e;
-  salvarCfgRev(c);renderRevisao();notify('Ajustes salvos','ok');
+  salvarCfgRev(c);renderRevisao();notify('✓ Ajustes salvos','ok');
 }
 document.addEventListener('keydown',e=>{
   if(!document.getElementById('page-revisao')||!document.getElementById('page-revisao').classList.contains('active'))return;
@@ -467,7 +467,7 @@ async function refinarCardAtual(){
     saveCards();
     const real=cards.find(x=>x.id===c.id); if(real){revFila[revIdx]=real;}
     hideLoading(); revAberto=true; mostrarCard();
-    notify(ok?'Card refinado':'O modelo não conseguiu formular sem inventar — card mantido','ok');
+    notify(ok?'✓ Card refinado':'O modelo não conseguiu formular sem inventar — card mantido','ok');
   }catch(e){hideLoading();notify('Falha no refino: '+e.message,'err');}
 }
 function desfazerRefino(){
@@ -503,7 +503,7 @@ async function refinarLoteIA(){
     await new Promise(r=>setTimeout(r,espera));
   }
   saveCards();hideLoading();renderRevisao();
-  notify(`${feitos} refinados`+(recusados?` · ${recusados} mantidos (material insuficiente)`:'')+(falhas?` · ${falhas} falharam`:''),'ok');
+  notify(`✓ ${feitos} refinados`+(recusados?` · ${recusados} mantidos (material insuficiente)`:'')+(falhas?` · ${falhas} falharam`:''),'ok');
 }
 
 
@@ -522,12 +522,12 @@ function renderAvisoReta(){
     const alvo=esc==='todas'?'todas as questões':esc==='tec'?'só as de banca':'nenhuma';
     el.style.display='';
     el.innerHTML=`<div style="margin-bottom:16px;padding:10px 14px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);font-size:12.5px;color:var(--ink2)">
-      <strong>${n} dia(s)</strong> para a prova · reta final ativa em <strong>${alvo}</strong> · teto de intervalo: <strong>${cfg.tetoDias} dias</strong></div>`;
+      ⏳ <strong>${n} dia(s)</strong> para a prova · reta final ativa em <strong>${alvo}</strong> · teto de intervalo: <strong>${cfg.tetoDias} dias</strong></div>`;
     return;
   }
   el.style.display='';
   el.innerHTML=`<div style="margin-bottom:16px;padding:14px 16px;background:var(--yellow-light);border:1px solid rgba(217,119,6,.35);border-radius:var(--radius)">
-    <div style="font-size:13px;font-weight:600;color:var(--yellow-text);margin-bottom:6px">A data da prova está em branco — a reta final está desligada</div>
+    <div style="font-size:13px;font-weight:700;color:var(--yellow-text);margin-bottom:6px">⚠️ A data da prova está em branco — a reta final está desligada</div>
     <div style="font-size:12.5px;color:var(--yellow-text);line-height:1.7;margin-bottom:10px">
       Sem a data, o teto de intervalo fica em <strong>365 dias</strong> e o espaçamento continua 20% mais largo que o Anki puro.
       Na prática o app pode marcar revisões para <strong>depois do concurso</strong> — e elas não voltam a tempo.
@@ -545,7 +545,7 @@ function salvarDataProvaRapida(){
   const c=schedCfgBruto(); c.provaEm=v; salvarSchedCfg(c);
   renderAvisoReta();
   const n=diasAteProva(), t=schedCfg('tec').tetoDias;
-  notify(`Data salva — ${n} dia(s) para a prova. Teto de intervalo agora: ${t} dias`,'ok');
+  notify(`✓ Data salva — ${n} dia(s) para a prova. Teto de intervalo agora: ${t} dias`,'ok');
   initStudy();
 }
 

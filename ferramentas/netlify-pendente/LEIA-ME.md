@@ -19,7 +19,6 @@ nunca foram publicados lá. O resto da tabela existe só na branch `cloudflare-p
 | 04/12 | `js/caixinhas.js` | Caixinhas completadas: +4.109 questões do perfil pré-edital SEFAZ (1.331 caixinhas novas; índices antigos intactos) | Sim: basta copiar `js/caixinhas.js` da `cloudflare-pages` e subir o cache do `sw.js` |
 | 04/12 | `2026-12-04-itens-romanos.patch` | Itens I, II, III (e 1, 2, 3) em linhas separadas também quando o negrito vem com o ponto fora (`**II**.`) ou com espaço dentro (`**II. **Texto`); some o `</strong>` solto que aparecia em ~270 enunciados | Sim (`js/app.js`, `sw.js`) |
 | 05/12 | `2026-12-05-toque-foco-movimento.patch` | Só CSS: efeitos de mouse só em tela com mouse (no celular grudavam); botão afunda ao apertar; anel de foco azul para Tab; respeita "reduzir movimento"; cinza secundário mais escuro no tema claro (contraste 5:1); rótulos de avaliação maiores no celular; `ontouchstart` no `<body>` para o iPhone mostrar o toque | Sim (`css/style.css`, `index.html`, `sw.js`) |
-| 06/12 | `2026-12-06-unslop-interface.patch` | Interface sem cara de IA (skill unslop): ícones de linha no lugar de emoji, caixa de frase, fontes Instrument Sans + Newsreader, rampa de papel com um vermelho só, alternativas como bolinhas de cartão-resposta | Sim (`index.html`, `css/style.css`, `js/*.js`, `sw.js`; o trecho de `js/lei-anotacoes.js` pode ser ignorado na Netlify) |
 
 ## Como aplicar na Netlify
 

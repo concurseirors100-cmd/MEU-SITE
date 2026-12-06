@@ -1,5 +1,3 @@
-// Ícone de linha do sprite em index.html (lucide). c='cheio' preenche (estrela favorita).
-function ico(n,c){return '<svg class="i'+(c?' i-'+c:'')+'" aria-hidden="true"><use href="#i-'+n+'"/></svg>';}
 let questions=[],bancoBloqueado=false;
 let resumos=[],notaAlvoQuestao=null; // anotações rápidas coletadas durante o estudo, organizadas por matéria/subtema
 let pendingImportExtras=null;
@@ -80,7 +78,7 @@ function carregarDoLocalStorage(){
   }catch(e){
     bancoBloqueado=true;questions=[];
     try{localStorage.setItem('questia_v3_RESGATE_'+Date.now(),raw);}catch(_){}
-    setTimeout(()=>alert('Não consegui ler o banco de questões.\n\nO conteúdo original foi copiado para uma chave de resgate e NADA foi apagado. A gravação está bloqueada para proteger seus dados.\n\nVá em Backup → Importar e carregue seu último .json.'),200);
+    setTimeout(()=>alert('⚠️ Não consegui ler o banco de questões.\n\nO conteúdo original foi copiado para uma chave de resgate e NADA foi apagado. A gravação está bloqueada para proteger seus dados.\n\nVá em Backup → Importar e carregue seu último .json.'),200);
   }
 }
 
@@ -106,7 +104,7 @@ async function migrarDoLocalStorage(){
   }catch(e){
     bancoBloqueado=true;
     try{localStorage.setItem('questia_v3_RESGATE_'+Date.now(),raw);}catch(_){}
-    setTimeout(()=>alert('Não consegui ler o banco antigo para migrar.\n\nNADA foi apagado e a gravação está bloqueada. Vá em Backup → Importar e carregue seu último .json.'),200);
+    setTimeout(()=>alert('⚠️ Não consegui ler o banco antigo para migrar.\n\nNADA foi apagado e a gravação está bloqueada. Vá em Backup → Importar e carregue seu último .json.'),200);
     return 0;
   }
 
@@ -150,7 +148,7 @@ async function iniciarPersistencia(){
     idbOk=false;
     carregarDoLocalStorage();
     try{histCache=JSON.parse(localStorage.getItem('questia_hist')||'{}');}catch(_){histCache={};}
-    setTimeout(()=>notify('IndexedDB indisponível ('+e.message+'). Operando no modo antigo, com limite de 5 MB. Exporte backups com frequência.','err'),600);
+    setTimeout(()=>notify('⚠️ IndexedDB indisponível ('+e.message+'). Operando no modo antigo, com limite de 5 MB. Exporte backups com frequência.','err'),600);
     return;
   }
   try{
@@ -161,7 +159,7 @@ async function iniciarPersistencia(){
   }catch(e){
     idbOk=false;bancoBloqueado=false;
     carregarDoLocalStorage();
-    setTimeout(()=>notify('Falha ao migrar ('+e.message+'). Continuo no modo antigo — seus dados não foram tocados.','err'),600);
+    setTimeout(()=>notify('⚠️ Falha ao migrar ('+e.message+'). Continuo no modo antigo — seus dados não foram tocados.','err'),600);
     return;
   }
   // Sem isto o navegador pode descartar o IndexedDB sozinho quando o disco apertar.
@@ -191,10 +189,10 @@ function save(){
   updateMateriaDatalist();
   if(!idbOk){
     try{localStorage.setItem('questia_v3',JSON.stringify(questions));}
-    catch(e){notify('FALHA AO SALVAR: '+(e.name==='QuotaExceededError'?'armazenamento cheio':e.message)+'. Exporte um backup agora','err');}
+    catch(e){notify('❌ FALHA AO SALVAR: '+(e.name==='QuotaExceededError'?'armazenamento cheio':e.message)+'. Exporte um backup agora!','err');}
     return;
   }
-  gravarBanco().catch(e=>notify('FALHA AO SALVAR: '+(e&&e.message||e)+'. Exporte um backup agora','err'));
+  gravarBanco().catch(e=>notify('❌ FALHA AO SALVAR: '+(e&&e.message||e)+'. Exporte um backup agora!','err'));
 }
 function salvarHist(){
   if(idbOk)idbGravar(ST_META,histCache,'hist').catch(()=>{});
@@ -205,7 +203,7 @@ function salvarHist(){
 // da questão de origem. Guardado à parte do banco de questões: apagar/editar uma
 // questão não deve arrancar as anotações que já foram tiradas dela.
 function loadResumos(){try{resumos=JSON.parse(localStorage.getItem('questia_resumos')||'[]');}catch(e){resumos=[];}}
-function saveResumos(){try{localStorage.setItem('questia_resumos',JSON.stringify(resumos));}catch(e){notify('Falha ao salvar o resumo (armazenamento cheio?)','err');}}
+function saveResumos(){try{localStorage.setItem('questia_resumos',JSON.stringify(resumos));}catch(e){notify('❌ Falha ao salvar o resumo (armazenamento cheio?)','err');}}
 
 // ===== REGISTRO DE RESPOSTAS =====
 // Grava o que os contadores não guardam: quando foi, em que assunto, e se a
@@ -273,7 +271,7 @@ async function restaurarSnapshot(chave){
   if(!s||!Array.isArray(s.questoes)){notify('Snapshot ilegível','err');return;}
   if(!confirm(`Restaurar o snapshot de ${chave} com ${s.questoes.length} questões?\n\nO banco atual (${questions.length}) será SUBSTITUÍDO.\nExporte um .json antes se tiver dúvida.`))return;
   bancoBloqueado=false;questions=s.questoes.map(q=>Object.assign({},q));save();updateSidebar();renderBackupInfo();
-  notify(`Snapshot restaurado — ${questions.length} questões`,'ok');
+  notify(`✓ Snapshot restaurado — ${questions.length} questões`,'ok');
 }
 
 // ===== ESPAÇO EM DISCO =====
@@ -295,7 +293,7 @@ function liberarLocalStorageAntigo(){
   try{
     localStorage.removeItem('questia_v3');
     Object.keys(localStorage).filter(k=>k.indexOf('questia_snap_')===0).forEach(k=>localStorage.removeItem(k));
-    notify('Espaço antigo liberado','ok');renderBackupInfo();
+    notify('✓ Espaço antigo liberado','ok');renderBackupInfo();
   }catch(e){notify('Não consegui liberar: '+e.message,'err');}
 }
 function fmtBytes(b){return b>=1048576?(b/1048576).toFixed(1)+' MB':(b/1024).toFixed(0)+' KB';}
@@ -310,7 +308,7 @@ function fmtBytes(b){return b>=1048576?(b/1048576).toFixed(1)+' MB':(b/1024).toF
 // se a URL do TEC parar de responder (ex.: exige login), a imagem some — ao
 // contrário da base64, que fica gravada para sempre dentro do próprio arquivo.
 function imgFalhouCarregar(img){
-  img.outerHTML='<div style="border:1.5px dashed var(--accent);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:12px;color:var(--accent);background:rgba(220,38,38,.06)">Imagem não carregou (a URL do TecConcursos pode exigir login ou ter expirado).</div>';
+  img.outerHTML='<div style="border:1.5px dashed var(--accent);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:12px;color:var(--accent);background:rgba(220,38,38,.06)">⚠️ Imagem não carregou (a URL do TecConcursos pode exigir login ou ter expirado).</div>';
 }
 function desenharImagensDaQuestao(html){
   html=html.replace(/\[\[IMG:(data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+)\]\]/gi,
@@ -318,7 +316,7 @@ function desenharImagensDaQuestao(html){
   html=html.replace(/\[\[IMG-URL:(https?:\/\/[^\]\s"']+)\]\]/gi,
     '<img src="$1" alt="Imagem da questão (carregada do TecConcursos)" loading="lazy" onerror="imgFalhouCarregar(this)" style="max-width:100%;border-radius:8px;margin:8px 0;display:block">');
   html=html.replace(/\[\[IMAGEM N[ÃA]O IMPORTADA\]\]/gi,
-    '<div style="border:1.5px dashed var(--accent);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:12px;color:var(--accent);background:rgba(220,38,38,.06)">Esta questão tinha uma imagem/gráfico no arquivo original que não pôde ser importado automaticamente — confira o documento fonte.</div>');
+    '<div style="border:1.5px dashed var(--accent);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:12px;color:var(--accent);background:rgba(220,38,38,.06)">⚠️ Esta questão tinha uma imagem/gráfico no arquivo original que não pôde ser importado automaticamente — confira o documento fonte.</div>');
   return html;
 }
 // Linhas "célula | célula | célula" (produzidas por converterTabelasParaTexto,
@@ -679,7 +677,7 @@ function converterColunasAlinhadas(texto,tabelas){
         else if(a.parcial)cols[0]=cel(a.nums[0].t);
         else a.nums.forEach((g,k)=>{cols[nCol-a.nums.length+k]=cel(g.t);}); // valor solto = total, coluna da direita (convenção de DRE/DFC)
         const pad=Math.min(4,Math.round(a.recuo/4))*14+6;
-        const fw=a.negrito?'font-weight:600;':'';
+        const fw=a.negrito?'font-weight:700;':'';
         return'<tr><td style="padding:3px 8px 3px '+pad+'px;'+fw+'">'+cel(a.rot)+'</td>'+cols.map(v=>'<td style="padding:3px 10px;text-align:right;white-space:nowrap;'+fw+'">'+v+'</td>').join('')+'</tr>';
       }).join('');
       out.push('\u0003TBL'+tabelas.length+'\u0003');
@@ -971,7 +969,7 @@ function renderMateriaChips(){
   const wrap=document.getElementById('materia-chips-wrap');if(!wrap)return;
   const custom=getCustomChips();
   const defaultHtml=DEFAULT_CHIPS.map(c=>`<button class="chip" onclick="setMateria(this,&#39;${c.value.replace(/'/g,"&#39;")}&#39;)">${c.label}</button>`).join('');
-  const customHtml=custom.map((c,i)=>`<button class="chip chip-custom" onclick="setMateria(this,&#39;${c.replace(/'/g,"&#39;")}&#39;)">${c}<span onclick="event.stopPropagation();removeCustomChip(${i})" style="margin-left:6px;opacity:.6;font-weight:600">×</span></button>`).join('');
+  const customHtml=custom.map((c,i)=>`<button class="chip chip-custom" onclick="setMateria(this,&#39;${c.replace(/'/g,"&#39;")}&#39;)">${c}<span onclick="event.stopPropagation();removeCustomChip(${i})" style="margin-left:6px;opacity:.6;font-weight:700">×</span></button>`).join('');
   wrap.innerHTML=defaultHtml+customHtml+`<button class="chip" onclick="addCustomMateria()" style="border-style:dashed">+ Nova matéria</button>`;
 }
 function addCustomMateria(){
@@ -984,7 +982,7 @@ function addCustomMateria(){
   updateMateriaDatalist();
   document.getElementById('inp-materia').value=v;
   document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
-  notify('Matéria "'+v+'" adicionada','ok');
+  notify('Matéria "'+v+'" adicionada!','ok');
 }
 function removeCustomChip(i){
   const custom=getCustomChips();
@@ -1018,8 +1016,8 @@ function loadApiKey(){
     el.value=k||sv;
     document.getElementById('apikey-banner').classList.add('ok');
     document.getElementById('apikey-hint').textContent=k
-      ?'Chave configurada neste navegador. Clique em Salvar para alterar.'
-      :'Usando a chave guardada no servidor (senha configurada). Clique em Salvar para alterar.';
+      ?'✓ Chave configurada neste navegador. Clique em Salvar para alterar.'
+      :'✓ Usando a chave guardada no servidor (senha configurada). Clique em Salvar para alterar.';
   }
   return k||sv;
 }
@@ -1040,9 +1038,9 @@ function saveApiKey(){
   }catch(e){notify('Não consegui salvar: '+e.message,'err');return;}
   document.getElementById('apikey-banner').classList.add('ok');
   document.getElementById('apikey-hint').textContent=v.startsWith('sk-ant-')
-    ?'Chave salva neste navegador! Agora você pode gerar questões.'
-    :'Senha salva — a IA vai usar a chave guardada no servidor.';
-  notify(v.startsWith('sk-ant-')?'API Key salva':'Senha do servidor salva','ok');
+    ?'✓ Chave salva neste navegador! Agora você pode gerar questões.'
+    :'✓ Senha salva — a IA vai usar a chave guardada no servidor.';
+  notify(v.startsWith('sk-ant-')?'API Key salva!':'Senha do servidor salva!','ok');
 }
 // Única porta de saída para a IA. Recebe o corpo da requisição da Messages API e
 // devolve a Response, igual ao fetch fazia — quem chama não precisa saber o modo.
@@ -1267,12 +1265,12 @@ function pausarMateriaFiltrada(){
   const p=materiasPausadas();p.add(m);salvarPausadas(p);
   document.getElementById('f-estudar-materia').value='';
   populateEstudarSubtemas();updateSidebar();initStudy();
-  notify(`"${m}" pausada — ${n} questões fora da fila até você reativar`,'ok');
+  notify(`⏸ "${m}" pausada — ${n} questões fora da fila até você reativar`,'ok');
 }
 function reativarMateriaPausada(m){
   const p=materiasPausadas();p.delete(m);salvarPausadas(p);
   updateSidebar();initStudy();
-  notify(`"${m}" de volta à fila`,'ok');
+  notify(`▶ "${m}" de volta à fila`,'ok');
 }
 function renderMateriasPausadas(){
   const el=document.getElementById('materias-pausadas');if(!el)return;
@@ -1280,7 +1278,7 @@ function renderMateriasPausadas(){
   if(!p.length){el.innerHTML='';return;}
   el.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)">Pausadas:'
     +p.map(m=>{const n=questions.filter(q=>(q.materia||'').trim()===m).length;
-      return `<span class="tag" style="background:var(--indigo-light);color:var(--indigo-text);border:1px solid var(--indigo-border);display:inline-flex;gap:6px;align-items:center;text-transform:none;font-size:11px">${esc(m)} · ${n}<button onclick="reativarMateriaPausada(${JSON.stringify(m).replace(/"/g,'&quot;')})" title="Reativar" style="background:none;border:none;cursor:pointer;color:inherit;font-weight:600;font-size:12px;padding:0">reativar</button></span>`;}).join('')
+      return `<span class="tag" style="background:var(--indigo-light);color:var(--indigo-text);border:1px solid var(--indigo-border);display:inline-flex;gap:6px;align-items:center;text-transform:none;font-size:11px">⏸ ${esc(m)} · ${n}<button onclick="reativarMateriaPausada(${JSON.stringify(m).replace(/"/g,'&quot;')})" title="Reativar" style="background:none;border:none;cursor:pointer;color:inherit;font-weight:700;font-size:12px;padding:0">▶ reativar</button></span>`;}).join('')
     +'</div>';
 }
 // Pulada (⏭, 21/11): fica fora da fila até puladaAte, sem mexer no SM-2 (nextDue,
@@ -1372,7 +1370,7 @@ const dz=document.getElementById('drop-zone');
 dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag-over');});
 dz.addEventListener('dragleave',()=>dz.classList.remove('drag-over'));
 dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag-over');if(e.dataTransfer.files[0])loadPDF({target:{files:e.dataTransfer.files}});});
-async function loadPDF(event){const file=event.target.files[0];if(!file)return;showLoading('Extraindo texto do PDF...','Processando o documento');try{if(!window.pdfjsLib){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}const ab=await file.arrayBuffer();const pdf=await pdfjsLib.getDocument({data:ab}).promise;let text='';const maxP=Math.min(pdf.numPages,30);for(let i=1;i<=maxP;i++){const page=await pdf.getPage(i);const c=await page.getTextContent();text+=c.items.map(x=>x.str).join(' ')+'\n';}pdfText=text.trim();document.getElementById('pdf-name').textContent=file.name;document.getElementById('pdf-pages').textContent=`${pdf.numPages} pág. · ${pdfText.length.toLocaleString('pt-BR')} chars`;document.getElementById('pdf-loaded').classList.add('show');document.getElementById('drop-zone').style.display='none';hideLoading();notify('PDF carregado','ok');}catch(e){hideLoading();notify('Erro ao ler PDF: '+e.message,'err');}}
+async function loadPDF(event){const file=event.target.files[0];if(!file)return;showLoading('Extraindo texto do PDF...','Processando o documento');try{if(!window.pdfjsLib){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}const ab=await file.arrayBuffer();const pdf=await pdfjsLib.getDocument({data:ab}).promise;let text='';const maxP=Math.min(pdf.numPages,30);for(let i=1;i<=maxP;i++){const page=await pdf.getPage(i);const c=await page.getTextContent();text+=c.items.map(x=>x.str).join(' ')+'\n';}pdfText=text.trim();document.getElementById('pdf-name').textContent=file.name;document.getElementById('pdf-pages').textContent=`${pdf.numPages} pág. · ${pdfText.length.toLocaleString('pt-BR')} chars`;document.getElementById('pdf-loaded').classList.add('show');document.getElementById('drop-zone').style.display='none';hideLoading();notify('PDF carregado!','ok');}catch(e){hideLoading();notify('Erro ao ler PDF: '+e.message,'err');}}
 function clearPDF(){pdfText='';document.getElementById('pdf-loaded').classList.remove('show');document.getElementById('drop-zone').style.display='block';document.getElementById('pdf-input').value='';}
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
 
@@ -1382,7 +1380,7 @@ function setMateria(el,val){document.querySelectorAll('.chip').forEach(c=>c.clas
 
 // GERAR
 async function gerarQuestoes(){
-  const apiKey=getApiKey();if(!apiKey){notify('Configure sua API Key primeiro','err');return;}
+  const apiKey=getApiKey();if(!apiKey){notify('Configure sua API Key primeiro!','err');return;}
   const fonte=document.getElementById('fonte-txt').value.trim()||pdfText;
   if(!fonte){notify('Cole um texto ou carregue um PDF primeiro','err');return;}
   if(fonte.length<80){notify('Conteúdo muito curto.','err');return;}
@@ -1491,9 +1489,9 @@ ${formato==='certo-errado'?'gabarito=0 para Certo, 1 para Errado.'
     }
     hideLoading();showResults(parsed.questoes||parsed,materia,banca);
   }catch(e){hideLoading();let msg=e.message;
-    if(/not_found|404|model/i.test(msg)&&/model/i.test(msg))msg=`Modelo "${getModelo()}" não existe mais ou não está disponível na sua conta. Troque o identificador no campo Modelo, no topo da tela.`;
+    if(/not_found|404|model/i.test(msg)&&/model/i.test(msg))msg=`Modelo "${getModelo()}" não existe mais ou não está disponível na sua conta. Troque o identificador no campo 🤖 Modelo, no topo da tela.`;
     else if(msg.includes('401'))msg='API Key inválida ou expirada. Verifique em console.anthropic.com.';
-    else if(msg.includes('429')||msg.toLowerCase().includes('rate'))msg='Limite por minuto atingido. Aguarde 1 minuto e tente novamente. Normal em contas novas.';
+    else if(msg.includes('429')||msg.toLowerCase().includes('rate'))msg='⏱ Limite por minuto atingido. Aguarde 1 minuto e tente novamente. Normal em contas novas.';
     else if(msg.includes('529')||msg.toLowerCase().includes('overload'))msg='Servidor sobrecarregado. Aguarde 30 segundos e tente novamente.';
     else if(msg.toLowerCase().includes('credit')||msg.toLowerCase().includes('billing'))msg='Saldo insuficiente. Adicione créditos em console.anthropic.com → Billing.';
     else if(msg.includes('fetch'))msg='Erro de conexão. Verifique sua internet.';
@@ -1564,23 +1562,23 @@ function showResults(questoes,materia,banca){
         <label for="chk-${i}" style="cursor:pointer"><span class="gen-q-num">QUESTÃO ${i+1}</span></label>
         <span class="tag tag-banca" style="margin-left:auto">${banca}</span>
         <span class="tag tag-materia">${materia}</span>
-        ${q.subtema?`<span class="tag" style="background:var(--surface2);color:var(--ink2);border:1px solid var(--border2);font-size:11px">${q.subtema}</span>`:``}
+        ${q.subtema?`<span class="tag" style="background:var(--surface2);color:var(--ink2);border:1px solid var(--border2);font-size:9px">${q.subtema}</span>`:``}
       </div>
-      ${d.dup?`<div style="background:var(--yellow-light);border-bottom:1px solid rgba(217,119,6,.3);padding:8px 16px;font-size:12px;color:var(--yellow-text)">Possível repetição — ${d.msg}. Desmarcada por padrão.</div>`:''}
+      ${d.dup?`<div style="background:var(--yellow-light);border-bottom:1px solid rgba(217,119,6,.3);padding:8px 16px;font-size:12px;color:var(--yellow-text)">⚠️ Possível repetição — ${d.msg}. Desmarcada por padrão.</div>`:''}
       <div class="gen-q-body">
         <div class="gen-q-text">${formatQuestionText(q.questao)}</div>
-        <div class="gen-q-alts">${(q.alternativas||[]).map((alt,ai)=>`<div class="gen-alt ${ai===q.gabarito?'correta':''}">${ai===q.gabarito?'':''}${alt}</div>`).join('')}</div>
-        ${q.comentario?`<div class="gen-q-comment"><strong style="color:var(--green)">Por que está certa:</strong> ${q.comentario}</div>`:''}
+        <div class="gen-q-alts">${(q.alternativas||[]).map((alt,ai)=>`<div class="gen-alt ${ai===q.gabarito?'correta':''}">${ai===q.gabarito?'✓ ':''}${alt}</div>`).join('')}</div>
+        ${q.comentario?`<div class="gen-q-comment"><strong style="color:var(--green)">✓ Por que está certa:</strong> ${q.comentario}</div>`:''}
       </div>
     </div>`;}).join('');
-  if(nDup)notify(`${nDup} de ${pendingGenerated.length} parecem repetir conteúdo do banco — vieram desmarcadas`,'err');
+  if(nDup)notify(`⚠️ ${nDup} de ${pendingGenerated.length} parecem repetir conteúdo do banco — vieram desmarcadas`,'err');
   document.getElementById('result-modal').classList.add('open');
 }
 
 function toggleQ(i,cb){document.getElementById('gqi-'+i).classList.toggle('selected',cb.checked);}
 function selectAll(){document.querySelectorAll('.gen-q-checkbox').forEach((c,i)=>{c.checked=true;document.getElementById('gqi-'+i).classList.add('selected');});}
 function closeResultModal(){document.getElementById('result-modal').classList.remove('open');}
-function saveSelected(){const sel=Array.from(document.querySelectorAll('.gen-q-checkbox')).map((c,i)=>c.checked?i:-1).filter(i=>i>=0);if(!sel.length){notify('Selecione ao menos uma','err');return;}sel.forEach(i=>questions.push(mkQ(pendingGenerated[i])));save();closeResultModal();updateSidebar();notify(`${sel.length} questões salvas`,'ok');}
+function saveSelected(){const sel=Array.from(document.querySelectorAll('.gen-q-checkbox')).map((c,i)=>c.checked?i:-1).filter(i=>i>=0);if(!sel.length){notify('Selecione ao menos uma','err');return;}sel.forEach(i=>questions.push(mkQ(pendingGenerated[i])));save();closeResultModal();updateSidebar();notify(`✓ ${sel.length} questões salvas!`,'ok');}
 
 // BANCO
 function renderBanco(){
@@ -1595,15 +1593,15 @@ function renderBanco(){
     return ms&&(!fm||qm===fm)&&(!fb||qb===fb)&&(!fsub||qs===fsub)&&st;
   });
   const el=document.getElementById('banco-list');
-  if(!filtered.length){el.innerHTML=`<div class="empty-state"><div class="empty-icon">${questions.length===0?'':''}</div><div class="empty-title">${questions.length===0?'Banco vazio':'Sem resultados'}</div><div class="empty-sub">${questions.length===0?'Gere suas primeiras questões':'Tente outros filtros'}</div>${questions.length===0?'<button class="btn btn-accent" onclick="nav(\'gerar\')">Gerar Questões</button>':''}</div>`;return;}
+  if(!filtered.length){el.innerHTML=`<div class="empty-state"><div class="empty-icon">${questions.length===0?'✨':'🔍'}</div><div class="empty-title">${questions.length===0?'Banco vazio':'Sem resultados'}</div><div class="empty-sub">${questions.length===0?'Gere suas primeiras questões':'Tente outros filtros'}</div>${questions.length===0?'<button class="btn btn-accent" onclick="nav(\'gerar\')">✨ Gerar Questões</button>':''}</div>`;return;}
   el.innerHTML=filtered.map(q=>{const due=isDue(q),ease=Math.round((q.ef-1.3)/1.7*5),pips=Array.from({length:5},(_,i)=>`<div class="pip ${i<ease?'on':''}"></div>`).join(''),ri=questions.indexOf(q);
-    const status=q.suspensa?'<span class="tag" style="background:var(--indigo-light);color:var(--indigo-text);border:1px solid var(--indigo-border)">Suspensa</span>'
-      :due?'<span class="tag tag-due">Revisar</span>':'<span class="tag tag-ok">Em dia</span>';
-    const leech=isLeech(q)?`<span class="tag" style="background:var(--red-light);color:var(--red-text);border:1px solid var(--red-border)">Leech · ${q.erros} erros</span>`:'';
-    const conf=q.conflito?`<span class="tag" style="background:var(--yellow-light);color:var(--yellow-text);border:1px solid var(--yellow-border)" title="O professor aponta outra alternativa. Use Conferir gabaritos.">Gabarito em conflito</span>`:'';
-    const notaP=q.comentarioPessoal?`<span class="tag" style="background:var(--yellow-light);color:var(--yellow-text);border:1px solid var(--yellow-border)" title="${esc(q.comentarioPessoal.texto)}">meu comentário</span>`:'';
-    const fav=q.favorita?'<span class="tag" style="background:var(--yellow-light);color:var(--yellow-text);border:1px solid var(--yellow-border)" title="Leve preferência na fila — some sozinha conforme o domínio consolida">Favorita</span>':'';
-    return `<div class="q-card" style="${q.suspensa?'opacity:.6':''}"><div class="q-card-head"><div class="q-meta">${q.materia?`<span class="tag tag-materia">${q.materia}</span>`:''}${q.banca?`<span class="tag tag-banca">${q.banca}</span>`:''}${q.subtema?`<span class="tag" style="background:var(--surface2);color:var(--ink2);border:1px solid var(--border2);cursor:pointer" title="${esc(q.origem||'')||'Filtrar por este subtema'}" onclick="filtrarPorSubtema('${esc(q.subtema).replace(/'/g,'&#39;')}')">${esc(q.subtema)}</span>`:''}${status}${leech}${fav}${conf}${notaP}</div><div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" title="${q.favorita?'Remover dos favoritos':'Favoritar — leve preferência na fila, sem furar o agendamento'}" onclick="toggleFavorita(${q.id})" style="${q.favorita?'color:var(--yellow-text)':''}">${ico('estrela',q.favorita?'cheio':'')}</button><button class="btn btn-outline btn-sm" title="${q.suspensa?'Reativar':'Suspender — sai da fila, continua no banco'}" onclick="toggleSuspensa(${q.id})">${ico(q.suspensa?'play':'pausar')}</button><button class="btn btn-danger btn-sm" onclick="delQ(${ri})" aria-label="Excluir">${ico('lixo')}</button></div></div><div class="q-text">${formatQuestionText(q.questao)}</div><div class="q-footer"><div class="q-ease">Facilidade:<div class="ease-pips">${pips}</div></div><div class="q-score">${q.acertos} certas · ${q.erros} erradas · próx: ${q.suspensa?'suspensa':fmtNextDue(q.nextDue)}</div></div></div>`;
+    const status=q.suspensa?'<span class="tag" style="background:var(--indigo-light);color:var(--indigo-text);border:1px solid var(--indigo-border)">⏸ Suspensa</span>'
+      :due?'<span class="tag tag-due">🔴 Revisar</span>':'<span class="tag tag-ok">✓ Em dia</span>';
+    const leech=isLeech(q)?`<span class="tag" style="background:var(--red-light);color:var(--red-text);border:1px solid var(--red-border)">🔥 Leech · ${q.erros} erros</span>`:'';
+    const conf=q.conflito?`<span class="tag" style="background:var(--yellow-light);color:var(--yellow-text);border:1px solid var(--yellow-border)" title="O professor aponta outra alternativa. Use 🔍 Conferir gabaritos.">⚠️ Gabarito em conflito</span>`:'';
+    const notaP=q.comentarioPessoal?`<span class="tag" style="background:var(--yellow-light);color:var(--yellow-text);border:1px solid var(--yellow-border)" title="${esc(q.comentarioPessoal.texto)}">🗒️ meu comentário</span>`:'';
+    const fav=q.favorita?'<span class="tag" style="background:var(--yellow-light);color:var(--yellow-text);border:1px solid var(--yellow-border)" title="Leve preferência na fila — some sozinha conforme o domínio consolida">⭐ Favorita</span>':'';
+    return `<div class="q-card" style="${q.suspensa?'opacity:.6':''}"><div class="q-card-head"><div class="q-meta">${q.materia?`<span class="tag tag-materia">${q.materia}</span>`:''}${q.banca?`<span class="tag tag-banca">${q.banca}</span>`:''}${q.subtema?`<span class="tag" style="background:var(--surface2);color:var(--ink2);border:1px solid var(--border2);cursor:pointer" title="${esc(q.origem||'')||'Filtrar por este subtema'}" onclick="filtrarPorSubtema('${esc(q.subtema).replace(/'/g,'&#39;')}')">${esc(q.subtema)}</span>`:''}${status}${leech}${fav}${conf}${notaP}</div><div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" title="${q.favorita?'Remover dos favoritos':'Favoritar — leve preferência na fila, sem furar o agendamento'}" onclick="toggleFavorita(${q.id})" style="${q.favorita?'color:var(--yellow-text)':''}">${q.favorita?'★':'☆'}</button><button class="btn btn-outline btn-sm" title="${q.suspensa?'Reativar':'Suspender — sai da fila, continua no banco'}" onclick="toggleSuspensa(${q.id})">${q.suspensa?'▶':'⏸'}</button><button class="btn btn-danger btn-sm" onclick="delQ(${ri})">🗑</button></div></div><div class="q-text">${formatQuestionText(q.questao)}</div><div class="q-footer"><div class="q-ease">Facilidade:<div class="ease-pips">${pips}</div></div><div class="q-score">✓${q.acertos} ✗${q.erros} · próx: ${q.suspensa?'suspensa':fmtNextDue(q.nextDue)}</div></div></div>`;
   }).join('');
   const mats=[...new Set(questions.map(q=>(q.materia||'').trim()).filter(Boolean))].sort(),bans=[...new Set(questions.map(q=>(q.banca||'').trim()).filter(Boolean))].sort();
   const ms=document.getElementById('f-materia'),bs=document.getElementById('f-banca'),cv=ms.value,cb=bs.value;
@@ -2451,14 +2449,14 @@ async function initStudy(){
   }
   if(novasLote.length){
     const nNaFila=fila.filter(q=>idsLote.has(q.id)).length;
-    if(nNaFila)notify(`Reta final: ${nNaFila} questão(ões) do curso (LTM/ZFM) na fila de hoje · faltam ${plano.pend} inéditas do lote, a ver em ${plano.dias} dia(s)`,'ok');
+    if(nNaFila)notify(`🎯 Reta final: ${nNaFila} questão(ões) do curso (LTM/ZFM) na fila de hoje · faltam ${plano.pend} inéditas do lote, a ver em ${plano.dias} dia(s)`,'ok');
   }
   const forcadas=await questoesForcadasPorCobertura();
   const idsJaNaFila=new Set(fila.map(q=>q.id));
   const novasForcadas=forcadas.filter(q=>!idsJaNaFila.has(q.id));
   if(novasForcadas.length){
     fila=[...novasForcadas,...fila]; // entram no topo — cobertura tem prioridade sobre o rodízio normal
-    notify(`${novasForcadas.length} questão(ões) trazida(s) pro topo por peso de edital sem aparecer há ${DIAS_SEM_APARECER}+ dias`,'ok');
+    notify(`📌 ${novasForcadas.length} questão(ões) trazida(s) pro topo por peso de edital sem aparecer há ${DIAS_SEM_APARECER}+ dias`,'ok');
   }
   // Revisão com variante (js/variante.js): na fila JÁ MONTADA do dia, cada revisão de
   // acerto do escopo vira irmã/variante da mesma regra (nada que já esteja na fila).
@@ -2490,10 +2488,10 @@ function showCard(){
     const nd=document.getElementById('no-due');nd.style.display='block';
     const sobram=liveDueCount();
     nd.innerHTML=metaEstourada
-      ? `<div class="empty-icon"></div><div class="empty-title">Meta do dia concluída</div>
+      ? `<div class="empty-icon">✅</div><div class="empty-title">Meta do dia concluída</div>
          <div class="empty-sub">Ainda há <strong>${sobram}</strong> questões vencidas, mas o limite diário existe para você não responder no automático só para zerar a fila.<br>Elas continuam ali amanhã — nada se perde.</div>
          <button class="btn btn-outline" onclick="continuarAlemDaMeta()">Continuar mesmo assim</button>`
-      : `<div class="empty-icon"></div><div class="empty-title">Revisões em dia</div>
+      : `<div class="empty-icon">🎉</div><div class="empty-title">Revisões em dia!</div>
          <div class="empty-sub">Nenhuma questão pendente${estudarFiltroMateria()?' nesta matéria':''}. Gere mais ou volte amanhã.</div>`;
     return;
   }
@@ -2523,7 +2521,7 @@ function showCard(){
   if(typeof varBadge==='function')varBadge(q);
   renderNotaQuestao(q,false);
   const favBtn=document.getElementById('fc-fav-btn');
-  if(favBtn){favBtn.innerHTML=ico('estrela',q.favorita?'cheio':'');favBtn.style.color=q.favorita?'var(--yellow-text)':'var(--muted)';favBtn.title=q.favorita?'Remover dos favoritos':'Favoritar — leve preferência na fila, sem furar o agendamento do SM-2';}
+  if(favBtn){favBtn.textContent=q.favorita?'★':'☆';favBtn.style.color=q.favorita?'var(--yellow-text)':'var(--muted)';favBtn.title=q.favorita?'Remover dos favoritos':'Favoritar — leve preferência na fila, sem furar o agendamento do SM-2';}
   document.getElementById('fc-q').innerHTML=formatQuestionText(q.questao);
   document.getElementById('fc-alts').innerHTML=shuffled.map((alt,i)=>`<button class="alt-btn" onclick="marcarAlternativa(${i})" ondblclick="descartarAlternativa(${i})" id="alt-${i}" data-orig="${String.fromCharCode(65+(alt.orig||0))}"><div class="alt-letter">${String.fromCharCode(65+i)}</div><div style="flex:1">${altComoLinhaDeTabela(q,alt.txt)||formatQuestionText(alt.txt)}</div></button>`).join('');
   altSelecionada=null;
@@ -2538,7 +2536,7 @@ function showCard(){
   if(q.conflito&&q.conflito.tipo==='professor'&&q.alternativas[q.conflito.para]!=null){
     cx.style.display='block';
     cx.innerHTML=`<div style="padding:11px 13px;border-radius:10px;background:var(--yellow-light);border:1px solid var(--yellow-border);margin-bottom:12px">
-      <div style="font-size:12px;font-weight:600;color:var(--yellow-text)">Gabarito em conflito — não responda no automático</div>
+      <div style="font-size:12px;font-weight:700;color:var(--yellow-text)">⚠️ Gabarito em conflito — não responda no automático</div>
       <div style="font-size:12px;color:var(--yellow-text);line-height:1.6;margin-top:6px">O arquivo importado marca uma alternativa, mas o comentário do professor (letra ${esc(q.conflito.letraProf||'?')}, confiança ${esc(q.conflito.conf||'?')}) aponta esta:</div>
       <div style="font-size:12px;color:var(--yellow-text);line-height:1.6;margin-top:6px;padding:7px 9px;background:rgba(180,83,9,.08);border-radius:7px">${esc(String(q.alternativas[q.conflito.para]).slice(0,300))}</div>
       <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">
@@ -2572,7 +2570,7 @@ function corrigirConflitoAtual(aceitarProfessor){
   questions[i].conflitoDecidido=aceitarProfessor?'professor':'arquivo';
   Object.assign(q,{gabarito:questions[i].gabarito,gabTexto:questions[i].gabTexto,conflito:null,conflitoDecidido:questions[i].conflitoDecidido});
   save();
-  notify(aceitarProfessor?'Gabarito corrigido para a alternativa do professor':'Mantido o gabarito do arquivo','ok');
+  notify(aceitarProfessor?'✓ Gabarito corrigido para a alternativa do professor':'Mantido o gabarito do arquivo','ok');
   showCard();
 }
 // ===== CORRIGIR GABARITO MANUALMENTE =====
@@ -2611,7 +2609,7 @@ function salvarCorrecaoGabarito(i){
   Object.assign(q,{gabarito:questions[ri].gabarito,gabTexto:questions[ri].gabTexto,conflito:null,conflitoDecidido:'manual'});
   save();
   fecharCorrigirGabarito();
-  notify('Gabarito corrigido para a alternativa '+String.fromCharCode(65+i),'ok');
+  notify('✓ Gabarito corrigido para a alternativa '+String.fromCharCode(65+i),'ok');
   showCard();
 }
 // ===== MEU COMENTÁRIO DA QUESTÃO =====
@@ -2626,9 +2624,9 @@ function renderNotaQuestao(q,aberto){
   if(!n){box.style.display='none';box.innerHTML='';return;}
   const quando=q.comentarioPessoal.em?new Date(q.comentarioPessoal.em).toLocaleDateString('pt-BR'):'';
   box.style.display='block';
-  box.innerHTML=`<details class="pratica-box" style="border-left-color:var(--yellow)"${aberto?' open':''}><summary style="color:var(--yellow-text)">Meu comentário <small>${quando?'escrito em '+quando:''} · clique para ${aberto?'recolher':'abrir'}</small></summary>`
+  box.innerHTML=`<details class="pratica-box" style="border-left-color:var(--yellow)"${aberto?' open':''}><summary style="color:var(--yellow-text)">🗒️ Meu comentário <small>${quando?'escrito em '+quando:''} · clique para ${aberto?'recolher':'abrir'}</small></summary>`
     +`<div style="white-space:pre-wrap;margin-top:8px">${esc(n)}</div>`
-    +`<div style="margin-top:8px;text-align:right"><button class="note-btn" onclick="abrirNotaQuestao()">Editar</button></div></details>`;
+    +`<div style="margin-top:8px;text-align:right"><button class="note-btn" onclick="abrirNotaQuestao()">✏️ Editar</button></div></details>`;
 }
 function abrirNotaQuestao(){
   const q=dueQueue[dueIdx];if(!q){notify('Nenhuma questão ativa','err');return;}
@@ -2651,7 +2649,7 @@ function gravarNotaQuestao(texto){
 function salvarNotaQuestao(){
   const t=document.getElementById('notaq-txt').value.trim();
   if(!t){notify('Escreva algo — ou use Apagar','err');return;}
-  gravarNotaQuestao(t);notify('Comentário guardado nesta questão','ok');
+  gravarNotaQuestao(t);notify('🗒️ Comentário guardado nesta questão','ok');
 }
 function apagarNotaQuestao(){
   if(!confirm('Apagar o seu comentário desta questão?'))return;
@@ -2698,7 +2696,7 @@ function atualizarBotaoConfirmar(){
   const btn=document.getElementById('alt-confirm-btn');
   if(!btn)return;
   btn.disabled=altSelecionada==null;
-  btn.textContent=altSelecionada==null?'Selecione uma alternativa':`Confirmar alternativa ${String.fromCharCode(65+altSelecionada)}`;
+  btn.textContent=altSelecionada==null?'Selecione uma alternativa':`✓ Confirmar alternativa ${String.fromCharCode(65+altSelecionada)}`;
 }
 function confirmarResposta(){
   if(altSelecionada==null)return;
@@ -2786,15 +2784,15 @@ function rate(quality){
   if(quality===0){questions[ri].erros++;sessErr++;}else{questions[ri].acertos++;sessOk++;}
   questions[ri].ultimaErrada=(quality===0);
   questions[ri].ultimaNota=quality;
-  if(questions[ri].puladaAte||questions[ri].pulos){delete questions[ri].puladaAte;delete questions[ri].pulos;}   // respondida: o adiamento do deixa de valer
+  if(questions[ri].puladaAte||questions[ri].pulos){delete questions[ri].puladaAte;delete questions[ri].pulos;}   // respondida: o adiamento do ⏭ deixa de valer
   if(eraNova&&!ehExtraDoErro(questions[ri].id))registrarNovaServida(questions[ri]);   // alimenta a fila de inéditas por déficit (irmãs não contam)
   // Mostrar feedback de intervalo usando o intervalo real calculado pelo SM-2
   const dias=r.espera||r.interval;
   const intervalMsg=dias<=0?'hoje':dias===1?'amanhã':`em ${dias} dia${dias>1?'s':''}`;
-  const labels=['Errei','Difícil','Bom','Fácil','Dominada'];
-  if(quality===0&&ehQuant(questions[ri]))notify('Errei — esta questão sai da revisão; entra uma irmã inédita do mesmo assunto','interval');
-  else if(quality===0&&erroRepetidoSai(questions[ri]))notify('Errou de novo — esta questão sai da revisão. Provavelmente falta teoria: veja o artigo em Lei seca ou na Lupa','err');
-  else if(quality===0&&ERRO_CONDICIONAL)notify(`Errei — entram ${IRMAS_POR_ERRO} irmãs do mesmo assunto; esta questão só volta se você errar alguma delas`,'interval');
+  const labels=['✗ Errei','↩ Difícil','✓ Bom','⚡ Fácil','🎓 Dominada'];
+  if(quality===0&&ehQuant(questions[ri]))notify('✗ Errei — esta questão sai da revisão; entra uma irmã inédita do mesmo assunto','interval');
+  else if(quality===0&&erroRepetidoSai(questions[ri]))notify('✗ Errou de novo — esta questão sai da revisão. Provavelmente falta teoria: veja o artigo em 📖 Lei seca ou na Lupa','err');
+  else if(quality===0&&ERRO_CONDICIONAL)notify(`✗ Errei — entram ${IRMAS_POR_ERRO} irmãs do mesmo assunto; esta questão só volta se você errar alguma delas`,'interval');
   else notify(`${labels[quality]} — próxima revisão ${intervalMsg}`,'interval');
   // Tempo gasto nesta questão: desconta o tempo em que a aba ficou oculta (trocou de
   // janela/aba) e limita a 3 minutos — rede de segurança pros casos que a troca de
@@ -2819,7 +2817,7 @@ function rate(quality){
   save();
   // Aviso de leech exatamente no erro que cruza o limite — uma vez só, não a cada erro
   if(quality===0&&questions[ri].erros===schedCfg().leechLimite){
-    setTimeout(()=>notify(`Esta questão já tem ${questions[ri].erros} erros. Repetição não está resolvendo — provavelmente falta teoria. O artigo dela está em Lei seca (ou veja em Banco → Leeches).`,'err'),1000);
+    setTimeout(()=>notify(`🔥 Esta questão já tem ${questions[ri].erros} erros. Repetição não está resolvendo — provavelmente falta teoria. O artigo dela está em 📖 Lei seca (ou veja em Banco → 🔥 Leeches).`,'err'),1000);
   }
   setTimeout(()=>{ratingLock=false;dueIdx++;updateSessBar();showCard();},900);
 }
@@ -2838,7 +2836,7 @@ function suspenderAtual(){
   questions[i].suspensa=true;questions[i].suspensaEm=today();questions[i].suspensaPor='estudo';save();
   dueQueue.splice(dueIdx,1);
   updateSidebar();updateSessBar();showCard();
-  notify('Questão suspensa — nada foi apagado, reative em Banco → Suspensas','ok');
+  notify('Questão suspensa — nada foi apagado, reative em Banco → ⏸ Suspensas','ok');
 }
 // ===== PULAR (07/11; refeito em 21/11) =====
 // Antes a pulada ia para o FIM da fila de hoje. Problema relatado pelo Anderson: no fim
@@ -2865,7 +2863,7 @@ function pularAtual(){
   if(sub)dueQueue.push(sub);
   dueQueue=[...dueQueue.slice(0,dueIdx),...empurrarAdiadas(dueQueue.slice(dueIdx))];
   updateSidebar();updateSessBar();showCard();
-  notify(`Pulada — volta em ${dias} dias${n?' (pulada '+(n+1)+'x)':''}. ${disc} vai para o fim da fila pelas próximas ${PULAR_DISC_HORAS} h. Agendamento intacto.`,'ok');
+  notify(`⏭ Pulada — volta em ${dias} dias${n?' (pulada '+(n+1)+'x)':''}. ${disc} vai para o fim da fila pelas próximas ${PULAR_DISC_HORAS} h. Agendamento intacto.`,'ok');
 }
 // ===== PULAR ADIA A DISCIPLINA (28/11, pedido do Anderson) =====
 // Pular costuma ser "agora não dá para esta matéria" (ex.: Estatística fora de casa), mas a
@@ -3059,15 +3057,15 @@ function toggleFavorita(id){
   const i=questions.findIndex(x=>x.id===id);if(i===-1)return;
   questions[i].favorita=!questions[i].favorita;
   save();updateSidebar();renderBanco();
-  notify(questions[i].favorita?'Questão favoritada — leve preferência na fila até o domínio consolidar':'Favorita removida','ok');
+  notify(questions[i].favorita?'⭐ Questão favoritada — leve preferência na fila até o domínio consolidar':'Favorita removida','ok');
 }
 function favoritarAtual(){
   const q=dueQueue[dueIdx];if(!q)return;
   const i=questions.findIndex(x=>x.id===q.id);if(i===-1)return;
   questions[i].favorita=!questions[i].favorita;save();
   const btn=document.getElementById('fc-fav-btn');
-  if(btn){btn.innerHTML=ico('estrela',questions[i].favorita?'cheio':'');btn.style.color=questions[i].favorita?'var(--yellow-text)':'var(--muted)';btn.title=questions[i].favorita?'Remover dos favoritos':'Favoritar — leve preferência na fila, sem furar o agendamento do SM-2';}
-  notify(questions[i].favorita?'Favoritada':'Favorita removida','ok');
+  if(btn){btn.textContent=questions[i].favorita?'★':'☆';btn.style.color=questions[i].favorita?'var(--yellow-text)':'var(--muted)';btn.title=questions[i].favorita?'Remover dos favoritos':'Favoritar — leve preferência na fila, sem furar o agendamento do SM-2';}
+  notify(questions[i].favorita?'⭐ Favoritada':'Favorita removida','ok');
 }
 function updateSessBar(){
   document.getElementById('ss-ok').textContent=sessOk;
@@ -3088,7 +3086,7 @@ function updateSessProgress(){
   const batida=feitas>=cfg.limiteDiario;
   el.innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:12px;margin-bottom:6px">
-      <span style="color:var(--ink2);font-weight:600">Meta de hoje: <span style="font-variant-numeric:tabular-nums;color:${batida?'var(--green)':'var(--accent)'}">${feitas}/${cfg.limiteDiario}</span></span>
+      <span style="color:var(--ink2);font-weight:600">Meta de hoje: <span style="font-family:'JetBrains Mono',monospace;color:${batida?'var(--green)':'var(--accent)'}">${feitas}/${cfg.limiteDiario}</span></span>
       <span style="color:var(--muted)">${restamNaFila} nesta sessão · ${vencidas} vencidas no total</span>
     </div>
     <div style="height:6px;background:var(--surface2);border-radius:3px;overflow:hidden">
@@ -3139,11 +3137,11 @@ function renderHistChart(){
   const pct=totQ>0?Math.round(totAc/totQ*100):0;
 
   document.getElementById('hist-summary').innerHTML=`
-    <div style="background:var(--surface2);border-radius:8px;padding:10px 16px;text-align:center"><div style="font-size:22px;font-weight:600;color:var(--ink);font-family:'Instrument Serif',serif">${totQ}</div><div style="font-size:11px;color:var(--muted);">Questões</div></div>
-    <div style="background:var(--green-light);border-radius:8px;padding:10px 16px;text-align:center;border:1px solid rgba(22,163,74,.15)"><div style="font-size:22px;font-weight:600;color:var(--green);font-family:'Instrument Serif',serif">${totAc}</div><div style="font-size:11px;color:var(--green);">Acertos</div></div>
-    <div style="background:var(--accent-light);border-radius:8px;padding:10px 16px;text-align:center;border:1px solid rgba(192,57,43,.15)"><div style="font-size:22px;font-weight:600;color:var(--accent);font-family:'Instrument Serif',serif">${totEr}</div><div style="font-size:11px;color:var(--accent);">Erros</div></div>
-    <div style="background:var(--blue-light);border-radius:8px;padding:10px 16px;text-align:center;border:1px solid var(--blue-border)"><div style="font-size:22px;font-weight:600;color:var(--accent2);font-family:'Instrument Serif',serif">${pct}%</div><div style="font-size:11px;color:var(--accent2);">Acerto</div></div>
-    <div style="background:var(--surface2);border-radius:8px;padding:10px 16px;text-align:center"><div style="font-size:22px;font-weight:600;color:var(--ink);font-family:'Instrument Serif',serif">${totDias}</div><div style="font-size:11px;color:var(--muted);">Dias ativos</div></div>`;
+    <div style="background:var(--surface2);border-radius:8px;padding:10px 16px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--ink);font-family:'Instrument Serif',serif">${totQ}</div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Questões</div></div>
+    <div style="background:var(--green-light);border-radius:8px;padding:10px 16px;text-align:center;border:1px solid rgba(22,163,74,.15)"><div style="font-size:22px;font-weight:800;color:var(--green);font-family:'Instrument Serif',serif">${totAc}</div><div style="font-size:11px;color:var(--green);text-transform:uppercase;letter-spacing:.5px">Acertos</div></div>
+    <div style="background:var(--accent-light);border-radius:8px;padding:10px 16px;text-align:center;border:1px solid rgba(192,57,43,.15)"><div style="font-size:22px;font-weight:800;color:var(--accent);font-family:'Instrument Serif',serif">${totEr}</div><div style="font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:.5px">Erros</div></div>
+    <div style="background:var(--blue-light);border-radius:8px;padding:10px 16px;text-align:center;border:1px solid var(--blue-border)"><div style="font-size:22px;font-weight:800;color:var(--accent2);font-family:'Instrument Serif',serif">${pct}%</div><div style="font-size:11px;color:var(--accent2);text-transform:uppercase;letter-spacing:.5px">Acerto</div></div>
+    <div style="background:var(--surface2);border-radius:8px;padding:10px 16px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--ink);font-family:'Instrument Serif',serif">${totDias}</div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Dias ativos</div></div>`;
 
   const maxTotal=days.reduce((m,d)=>Math.max(m,hist[d]?(hist[d].ac||0)+(hist[d].er||0):0),1);
   const showLabel=days.length<=31;
@@ -3156,13 +3154,13 @@ function renderHistChart(){
     const hEr=tot>0?Math.round(er/maxTotal*120):0;
     const label=d.substring(5).replace('-','/'); // MM/DD
     return `<div style="display:flex;flex-direction:column;align-items:center;gap:2px;flex-shrink:0;width:${barW}" title="${d}: ${ac} acertos, ${er} erros">
-      ${tot>0?`<div style="font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums">${tot}</div>`:'<div style="font-size:11px;color:transparent">0</div>'}
+      ${tot>0?`<div style="font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace">${tot}</div>`:'<div style="font-size:9px;color:transparent">0</div>'}
       <div style="display:flex;flex-direction:column;justify-content:flex-end;height:120px;width:100%;gap:1px">
         ${hAc>0?`<div style="height:${hAc}px;background:var(--green);border-radius:3px 3px 0 0;width:100%;transition:height .3s"></div>`:''}
         ${hEr>0?`<div style="height:${hEr}px;background:var(--accent);border-radius:${hAc===0?'3px 3px':0} 0;width:100%;transition:height .3s"></div>`:''}
         ${tot===0?`<div style="height:3px;background:var(--border);border-radius:3px;width:100%"></div>`:''}
       </div>
-      ${showLabel?`<div style="font-size:8px;color:var(--muted);font-variant-numeric:tabular-nums;transform:rotate(-45deg);margin-top:4px;white-space:nowrap">${label}</div>`:''}
+      ${showLabel?`<div style="font-size:8px;color:var(--muted);font-family:'JetBrains Mono',monospace;transform:rotate(-45deg);margin-top:4px;white-space:nowrap">${label}</div>`:''}
     </div>`;
   }).join('');
 
@@ -3194,9 +3192,9 @@ function renderTempoEstudado(days,hist){
   const hojeMs=msDoDia(today());
   const mediaMs=diasComTempo>0?totMs/diasComTempo:0;
   document.getElementById('hist-time-summary').innerHTML=`
-    <div style="background:var(--surface2);border-radius:8px;padding:10px 16px;text-align:center"><div style="font-size:22px;font-weight:600;color:var(--ink);font-family:'Instrument Serif',serif">${fmtTempo(totMs)}</div><div style="font-size:11px;color:var(--muted);">No período</div></div>
-    <div style="background:var(--blue-light);border-radius:8px;padding:10px 16px;text-align:center;border:1px solid var(--blue-border)"><div style="font-size:22px;font-weight:600;color:var(--accent2);font-family:'Instrument Serif',serif">${fmtTempo(mediaMs)}</div><div style="font-size:11px;color:var(--accent2);">Média/dia ativo</div></div>
-    <div style="background:var(--green-light);border-radius:8px;padding:10px 16px;text-align:center;border:1px solid rgba(22,163,74,.15)"><div style="font-size:22px;font-weight:600;color:var(--green);font-family:'Instrument Serif',serif">${fmtTempo(hojeMs)}</div><div style="font-size:11px;color:var(--green);">Hoje</div></div>`;
+    <div style="background:var(--surface2);border-radius:8px;padding:10px 16px;text-align:center"><div style="font-size:22px;font-weight:800;color:var(--ink);font-family:'Instrument Serif',serif">${fmtTempo(totMs)}</div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">No período</div></div>
+    <div style="background:var(--blue-light);border-radius:8px;padding:10px 16px;text-align:center;border:1px solid var(--blue-border)"><div style="font-size:22px;font-weight:800;color:var(--accent2);font-family:'Instrument Serif',serif">${fmtTempo(mediaMs)}</div><div style="font-size:11px;color:var(--accent2);text-transform:uppercase;letter-spacing:.5px">Média/dia ativo</div></div>
+    <div style="background:var(--green-light);border-radius:8px;padding:10px 16px;text-align:center;border:1px solid rgba(22,163,74,.15)"><div style="font-size:22px;font-weight:800;color:var(--green);font-family:'Instrument Serif',serif">${fmtTempo(hojeMs)}</div><div style="font-size:11px;color:var(--green);text-transform:uppercase;letter-spacing:.5px">Hoje</div></div>`;
 
   const maxMs=days.reduce((m,d)=>Math.max(m,msDoDia(d)),1);
   const showLabel=days.length<=31;
@@ -3206,11 +3204,11 @@ function renderTempoEstudado(days,hist){
     const h=ms>0?Math.max(3,Math.round(ms/maxMs*120)):0;
     const label=d.substring(5).replace('-','/');
     return `<div style="display:flex;flex-direction:column;align-items:center;gap:2px;flex-shrink:0;width:${barW}" title="${d}: ${fmtTempo(ms)}">
-      ${ms>0?`<div style="font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums">${Math.round(ms/60000)}</div>`:'<div style="font-size:11px;color:transparent">0</div>'}
+      ${ms>0?`<div style="font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace">${Math.round(ms/60000)}</div>`:'<div style="font-size:9px;color:transparent">0</div>'}
       <div style="display:flex;flex-direction:column;justify-content:flex-end;height:120px;width:100%">
         <div style="height:${h||3}px;background:${ms>0?'var(--accent2)':'var(--border)'};border-radius:3px;width:100%;transition:height .3s"></div>
       </div>
-      ${showLabel?`<div style="font-size:8px;color:var(--muted);font-variant-numeric:tabular-nums;transform:rotate(-45deg);margin-top:4px;white-space:nowrap">${label}</div>`:''}
+      ${showLabel?`<div style="font-size:8px;color:var(--muted);font-family:'JetBrains Mono',monospace;transform:rotate(-45deg);margin-top:4px;white-space:nowrap">${label}</div>`:''}
     </div>`;
   }).join('');
 
@@ -3800,14 +3798,14 @@ function suspenderMateria(m){
   if(!confirm(`Suspender ${alvo.length} questões de "${m}"?\n\nElas saem da fila de estudo e da Meta, mas continuam no banco com todo o histórico. Dá para reativar a qualquer momento.`))return;
   alvo.forEach(q=>q.suspensa=true);
   save();updateSidebar();renderMeta();initStudy();
-  notify(`${alvo.length} questões de "${m}" suspensas — fora da fila, intactas no banco`,'ok');
+  notify(`⏸ ${alvo.length} questões de "${m}" suspensas — fora da fila, intactas no banco`,'ok');
 }
 function reativarMateria(m){
   const alvo=questions.filter(q=>(q.materia||'').trim()===m&&q.suspensa);
   if(!alvo.length)return;
   alvo.forEach(q=>q.suspensa=false);
   save();updateSidebar();renderMeta();initStudy();
-  notify(`${alvo.length} questões de "${m}" reativadas`,'ok');
+  notify(`▶ ${alvo.length} questões de "${m}" reativadas`,'ok');
 }
 // Suspender por subtema: mesmo espírito de suspenderMateria, mas granular o
 // bastante pra tirar da fila só um recorte específico (ex.: TI - Banco de
@@ -3823,7 +3821,7 @@ function suspenderSubtemaAtual(){
   if(!confirm(`Suspender ${alvo.length} questões de "${rotulo}"?\n\nElas saem da fila de estudo e da Meta, mas continuam no banco com todo o histórico. Dá para reativar a qualquer momento.`))return;
   alvo.forEach(q=>q.suspensa=true);
   save();updateSidebar();renderBanco();renderMeta();initStudy();
-  notify(`${alvo.length} questões de "${rotulo}" suspensas — fora da fila, intactas no banco`,'ok');
+  notify(`⏸ ${alvo.length} questões de "${rotulo}" suspensas — fora da fila, intactas no banco`,'ok');
 }
 function reativarSubtemaAtual(){
   const fm=document.getElementById('f-materia').value;
@@ -3834,7 +3832,7 @@ function reativarSubtemaAtual(){
   if(!alvo.length){notify(`Nenhuma questão suspensa em "${rotulo}"`,'ok');return;}
   alvo.forEach(q=>q.suspensa=false);
   save();updateSidebar();renderBanco();renderMeta();initStudy();
-  notify(`${alvo.length} questões de "${rotulo}" reativadas`,'ok');
+  notify(`▶ ${alvo.length} questões de "${rotulo}" reativadas`,'ok');
 }
 // Limpeza retroativa: a partir de agora, toda questão nova nasce suspensa se a
 // matéria não bater com o EDITAL (ver mkQ/confirmarImportTec), mas isso não
@@ -3847,7 +3845,7 @@ function suspenderTodasForaDoEdital(){
   if(!confirm(`Suspender ${alvo.length} questões de ${mats.length} matérias fora do edital?\n\n${mats.join(', ')}\n\nSaem da fila e da Meta, mas continuam no banco com todo o histórico. Dá para reativar a qualquer momento.`))return;
   alvo.forEach(q=>q.suspensa=true);
   save();updateSidebar();renderMeta();initStudy();
-  notify(`${alvo.length} questões suspensas de uma vez`,'ok');
+  notify(`⏸ ${alvo.length} questões suspensas de uma vez`,'ok');
 }
 function dadosMeta(){
   const porMat=new Map();
@@ -3965,22 +3963,22 @@ function renderMeta(){
   html+=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:8px">
     <div class="tile-meta" style="background:var(--surface);padding:22px 24px">
       <div style="font-family:'Instrument Serif',serif;font-size:44px;line-height:1;color:${cor(notaProj)}">${pct(notaProj)}</div>
-      <div style="font-size:11px;color:var(--muted);font-weight:600;margin-top:6px">Nota prevista</div>
+      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-top:6px">Nota prevista</div>
       <div style="font-size:12px;color:var(--muted);margin-top:4px">${notaProj===null?'sem dado ainda':'sobre os pontos já medidos'}</div>
     </div>
     <div style="background:var(--surface);padding:22px 24px">
       <div style="font-family:'Instrument Serif',serif;font-size:44px;line-height:1">${Math.round(cfg.alvo*100)}%</div>
-      <div style="font-size:11px;color:var(--muted);font-weight:600;margin-top:6px">Sua meta</div>
+      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-top:6px">Sua meta</div>
       <div style="font-size:12px;color:var(--muted);margin-top:4px">${Math.round(cfg.alvo*totalPts)} dos ${Math.round(totalPts)} pontos</div>
     </div>
     <div style="background:var(--surface);padding:22px 24px">
       <div style="font-family:'Instrument Serif',serif;font-size:44px;line-height:1;color:${cobertura<0.5?'var(--accent)':cobertura<0.85?'var(--yellow)':'var(--green)'}">${Math.round(cobertura*100)}%</div>
-      <div style="font-size:11px;color:var(--muted);font-weight:600;margin-top:6px">Cobertura da previsão</div>
+      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-top:6px">Cobertura da previsão</div>
       <div style="font-size:12px;color:var(--muted);margin-top:4px">${Math.round(ptsCobertos)} de ${Math.round(totalPts)} pontos têm medição</div>
     </div>
     <div style="background:var(--surface);padding:22px 24px">
       <div style="font-family:'Instrument Serif',serif;font-size:44px;line-height:1">${respTotal}</div>
-      <div style="font-size:11px;color:var(--muted);font-weight:600;margin-top:6px">Respostas de banca</div>
+      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-top:6px">Respostas de banca</div>
       <div style="font-size:12px;color:var(--muted);margin-top:4px">base da previsão</div>
     </div>
   </div>
@@ -3990,7 +3988,7 @@ function renderMeta(){
   </div>`;
 
   // ---- eliminação por prova ----
-  html+=`<div class="chart-title" style="margin-bottom:6px">Piso de eliminação por prova</div>
+  html+=`<div class="chart-title" style="margin-bottom:6px">⚖️ Piso de eliminação por prova</div>
    <div style="font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.6">
      O edital exige <strong>no mínimo 60% dos pontos ponderados em CADA prova</strong> e nota maior que zero em cada disciplina.
      Não há compensação entre as duas: ficar abaixo do piso numa delas elimina, mesmo com nota alta na outra.
@@ -4003,7 +4001,7 @@ function renderMeta(){
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px">
         <div><strong style="font-size:15px">Prova ${p.P}</strong>
           <span style="font-size:12px;color:var(--muted)"> · ${p.qtd} questões · ${Math.round(p.pts)} pontos (${Math.round(p.pts/totalPts*100)}% do total)</span></div>
-        <div style="font-variant-numeric:tabular-nums;font-size:17px;font-weight:600;color:${c}">${pct(p.taxa)}
+        <div style="font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:700;color:${c}">${pct(p.taxa)}
           <span style="font-size:11px;color:var(--muted);font-weight:400">${p.taxa!==null&&p.taxa<cfg.pisoProva?' · ABAIXO DO PISO':''}</span></div>
       </div>
       <div style="position:relative;height:18px;background:var(--surface2);border-radius:4px;overflow:hidden">
@@ -4021,10 +4019,10 @@ function renderMeta(){
   html+=`</div>`;
 
   // ---- disciplinas ----
-  html+=`<div class="chart-title" style="margin-bottom:6px">Disciplina por disciplina</div>
+  html+=`<div class="chart-title" style="margin-bottom:6px">📋 Disciplina por disciplina</div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:16px">Ordenado por peso na prova. A barra cinza é o histórico do TecConcursos (6 meses atrás), mostrado só como referência — não entra na previsão.</div>`;
   ['II','I'].forEach(P=>{
-    html+=`<div style="font-size:11px;font-weight:600;color:var(--muted);margin:18px 0 10px">Prova ${P}</div>`;
+    html+=`<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:18px 0 10px">Prova ${P}</div>`;
     linhas.filter(d=>d.p===P).sort((a,b)=>b.pts-a.pts).forEach(d=>{
       const c=cor(d.taxa);
       html+=`<div style="padding:11px 0;border-bottom:1px solid var(--border)">
@@ -4034,8 +4032,8 @@ function renderMeta(){
             <span style="font-size:11px;color:var(--muted)"> · ${Math.round(d.pts)} pts · ${Math.round(d.pts/totalPts*1000)/10}%</span>
           </div>
           <div style="display:flex;align-items:center;gap:14px">
-            <span style="font-variant-numeric:tabular-nums;font-size:11px;color:var(--muted)" title="${d.resp?'':(d.foraResp?d.foraResp+' respostas nesta disciplina não entram: são de questões marcadas como geradas por IA, e a projeção usa só questões de banca.':(d.foraQtd?d.foraQtd+' questões desta disciplina estão no banco como geradas por IA.':'Nenhuma questão de banca desta disciplina foi respondida aqui ainda.'))}">${d.resp?d.resp+' resp.':(d.foraResp?'sem dado · '+d.foraResp+' fora':'sem dado')}</span>
-            <span style="font-variant-numeric:tabular-nums;font-size:15px;font-weight:600;color:${c};min-width:48px;text-align:right">${pct(d.taxa)}</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)" title="${d.resp?'':(d.foraResp?d.foraResp+' respostas nesta disciplina não entram: são de questões marcadas como geradas por IA, e a projeção usa só questões de banca.':(d.foraQtd?d.foraQtd+' questões desta disciplina estão no banco como geradas por IA.':'Nenhuma questão de banca desta disciplina foi respondida aqui ainda.'))}">${d.resp?d.resp+' resp.':(d.foraResp?'sem dado · '+d.foraResp+' fora':'sem dado')}</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;color:${c};min-width:48px;text-align:right">${pct(d.taxa)}</span>
           </div>
         </div>
         <div style="display:flex;gap:4px;align-items:center">
@@ -4047,7 +4045,7 @@ function renderMeta(){
           <div style="flex:1;height:4px;background:var(--surface2);border-radius:2px;overflow:hidden">
             <div style="height:100%;width:${d.taxaSeed*100}%;background:var(--border2);border-radius:2px"></div>
           </div>
-          <span style="font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:86px;text-align:right">TEC ${Math.round(d.taxaSeed*100)}% · ${d.sR}</span>
+          <span style="font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;min-width:86px;text-align:right">TEC ${Math.round(d.taxaSeed*100)}% · ${d.sR}</span>
         </div>`:''}
       </div>`;
     });
@@ -4062,15 +4060,15 @@ function renderMeta(){
     html+=`<div class="import-warning" style="margin-top:24px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
         <strong>${orfas.length} matérias fora do edital do ISS Manaus — ${totalOrf} questões.</strong>
-        <button class="btn btn-outline btn-sm" onclick="suspenderTodasForaDoEdital()">Suspender todas de uma vez</button>
+        <button class="btn btn-outline btn-sm" onclick="suspenderTodasForaDoEdital()">⏸ Suspender todas de uma vez</button>
       </div>
       Elas não entram na nota prevista (não sei a que disciplina correspondem) mas <em>continuam disputando seu tempo na fila de estudo</em>.
       Se forem de outro concurso, suspenda: sai da fila e da Meta, o histórico fica intacto e você reativa quando quiser.
       <div style="margin-top:12px;display:flex;flex-direction:column;gap:6px">
         ${orfas.map(o=>{const at=ativas(o.m);return `<div style="display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;padding:6px 0;border-top:1px solid rgba(217,119,6,.2)">
           <span style="font-size:12px;color:var(--ink2)">${esc(o.m)} — <strong>${o.qtd}</strong> questões${at<o.qtd?` <span style="color:var(--muted)">(${o.qtd-at} já suspensas)</span>`:''}</span>
-          ${at?`<button class="btn btn-outline btn-sm" onclick="suspenderMateria(${JSON.stringify(o.m).replace(/"/g,'&quot;')})">Suspender ${at}</button>`
-              :`<button class="btn btn-ghost btn-sm" onclick="reativarMateria(${JSON.stringify(o.m).replace(/"/g,'&quot;')})">Reativar</button>`}
+          ${at?`<button class="btn btn-outline btn-sm" onclick="suspenderMateria(${JSON.stringify(o.m).replace(/"/g,'&quot;')})">⏸ Suspender ${at}</button>`
+              :`<button class="btn btn-ghost btn-sm" onclick="reativarMateria(${JSON.stringify(o.m).replace(/"/g,'&quot;')})">▶ Reativar</button>`}
         </div>`;}).join('')}
       </div>
     </div>`;
@@ -4172,7 +4170,7 @@ function renderRetaFinal(){
     <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
       <div style="background:var(--accent-light);border:1px solid rgba(192,57,43,.25);border-radius:8px;padding:10px 18px;text-align:center">
         <div style="font-family:'Instrument Serif',serif;font-size:30px;line-height:1;color:var(--accent)">${n}</div>
-        <div style="font-size:11px;color:var(--accent);font-weight:600">dias até a prova</div>
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--accent);font-weight:600">dias até a prova</div>
       </div>
       <div style="font-size:13px;color:var(--ink2);line-height:1.7;flex:1;min-width:260px">
         ${rc.escopo==='nenhuma'
@@ -4183,9 +4181,9 @@ function renderRetaFinal(){
              O teto encolhe sozinho conforme a data se aproxima.`}
       </div>
     </div>
-    ${foraDoAlcance?`<div class="import-warning" style="margin:0"><strong>${foraDoAlcance} questões</strong> já estão agendadas para depois da prova — foram espaçadas antes de você cadastrar a data. Elas voltam à fila conforme forem vencendo, ou use o botão abaixo para trazê-las de volta agora.
+    ${foraDoAlcance?`<div class="import-warning" style="margin:0">⚠️ <strong>${foraDoAlcance} questões</strong> já estão agendadas para depois da prova — foram espaçadas antes de você cadastrar a data. Elas voltam à fila conforme forem vencendo, ou use o botão abaixo para trazê-las de volta agora.
       <div style="margin-top:10px"><button class="btn btn-outline btn-sm" onclick="puxarParaDentroDaProva()">Trazer as ${foraDoAlcance} para dentro do prazo</button></div></div>`:
-      '<div style="font-size:13px;color:var(--green)">Nenhuma questão agendada para depois da prova.</div>'}`;
+      '<div style="font-size:13px;color:var(--green)">✓ Nenhuma questão agendada para depois da prova.</div>'}`;
 }
 
 // Reagenda o que ficou fora do alcance, espalhando pelos dias restantes em vez de
@@ -4203,7 +4201,7 @@ function puxarParaDentroDaProva(){
     q.nextDue=ymd(d); q.interval=Math.min(q.interval||teto,teto);
   });
   save();updateSidebar();renderRetaFinal();initStudy();
-  notify(`${fora.length} questões reagendadas para os próximos ${teto} dias`,'ok');
+  notify(`✓ ${fora.length} questões reagendadas para os próximos ${teto} dias`,'ok');
 }
 function onProvaInput(){
   const c=schedCfgBruto();
@@ -4231,9 +4229,9 @@ function renderSchedCard(){
 }
 function renderSchedPreview(){
   const linhas=[0,4,10,30,90];
-  const th='padding:8px 10px;text-align:left;font-size:11px;color:var(--muted);border-bottom:1px solid var(--border)';
-  const td='padding:8px 10px;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums';
-  let html=`<tr><th style="${th}">Intervalo atual</th><th style="${th};color:var(--accent)">Errei</th><th style="${th};color:var(--yellow)">Difícil</th><th style="${th};color:var(--accent2)">Bom</th><th style="${th};color:var(--green)">Fácil</th><th style="${th};color:var(--susp-ink)">Dominada</th></tr>`;
+  const th='padding:8px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);border-bottom:1px solid var(--border)';
+  const td='padding:8px 10px;border-bottom:1px solid var(--border);font-family:\'JetBrains Mono\',monospace';
+  let html=`<tr><th style="${th}">Intervalo atual</th><th style="${th};color:var(--accent)">✗ Errei</th><th style="${th};color:var(--yellow)">↩ Difícil</th><th style="${th};color:var(--accent2)">✓ Bom</th><th style="${th};color:var(--green)">⚡ Fácil</th><th style="${th};color:var(--susp-ink)">🎯 Dominada</th></tr>`;
   linhas.forEach(iv=>{
     const reps=iv===0?0:3;
     const cel=q=>{const d=sm2(q,reps,2.5,iv,true,retaCfg().escopo==='todas'?'ia':'tec').intervalBase;return d===1?'1 dia':d+' dias';};
@@ -4303,7 +4301,7 @@ function renderSubtemas(){
           <div style="font-size:11px;color:var(--muted);margin-top:2px">${esc(o.materia)} · ${o.tot} questão${o.tot>1?'ões':''} · ${o.resp} resposta${o.resp>1?'s':''}${o.pend?` · ${o.pend} para revisar`:''}</div>
         </div>
         <div style="display:flex;align-items:center;gap:10px">
-          <span style="font-variant-numeric:tabular-nums;font-size:15px;font-weight:600;color:${cor};font-variant-numeric:tabular-nums">${Math.round(o.pct)}%</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;color:${cor};font-variant-numeric:tabular-nums">${Math.round(o.pct)}%</span>
           <button class="btn btn-outline btn-sm" onclick="estudarSubtema('${argM}','${arg}')">Estudar</button>
           <button class="btn btn-ghost btn-sm" onclick="filtrarPorSubtema('${arg}')">Ver</button>
         </div>
@@ -4353,24 +4351,24 @@ async function renderMistura(){
   el.innerHTML=`
     <div style="display:flex;gap:26px;flex-wrap:wrap;margin-bottom:16px">
       <div><div style="font-size:26px;font-family:'Instrument Serif',serif;color:${cor}">${janela(10)}</div>
-        <div style="font-size:11px;color:var(--muted);">matérias por 10 respostas · ${rot}</div></div>
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">matérias por 10 respostas · ${rot}</div></div>
       <div><div style="font-size:26px;font-family:'Instrument Serif',serif">${janela(20)}</div>
-        <div style="font-size:11px;color:var(--muted);">por 20 respostas</div></div>
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">por 20 respostas</div></div>
       <div><div style="font-size:26px;font-family:'Instrument Serif',serif;color:${maxRun>=6?'var(--accent)':'var(--ink)'}">${maxRun}</div>
-        <div style="font-size:11px;color:var(--muted);">maior sequência seguida</div></div>
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">maior sequência seguida</div></div>
       <div><div style="font-size:26px;font-family:'Instrument Serif',serif">${seq.length}</div>
-        <div style="font-size:11px;color:var(--muted);">respostas analisadas</div></div>
+        <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">respostas analisadas</div></div>
     </div>
     ${maxRun>=6?`<div style="font-size:12px;color:var(--aviso-ink);background:var(--aviso-bg);border:1px solid var(--aviso-bd);border-radius:8px;padding:9px 11px;margin-bottom:14px">A maior sequência foi de <strong>${maxRun}</strong> respostas seguidas de <strong>${esc(matRun)}</strong>.</div>`:''}
-    <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Quanto de cada matéria</div>
+    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Quanto de cada matéria</div>
     ${ord.map(([m,n])=>`<div style="display:flex;align-items:center;gap:10px;margin-bottom:5px">
       <div style="flex:0 0 46%;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m)}</div>
       <div style="flex:1;height:7px;background:var(--surface2);border-radius:4px;overflow:hidden">
         <div style="height:100%;width:${Math.round(n/mx*100)}%;background:var(--accent2);border-radius:4px"></div></div>
-      <div style="flex:0 0 58px;text-align:right;font-variant-numeric:tabular-nums;font-size:11px;color:var(--muted)">${n} · ${Math.round(n/seq.length*100)}%</div>
+      <div style="flex:0 0 58px;text-align:right;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)">${n} · ${Math.round(n/seq.length*100)}%</div>
     </div>`).join('')}`;
 }
-function renderStats(){renderDesempenhoPeriodo();renderFormasCobranca();renderDiagnosticoErros();renderSubtemas();renderMistura();const ac=questions.reduce((a,q)=>a+(q.acertos||0),0),er=questions.reduce((a,q)=>a+(q.erros||0),0),pct=(ac+er)>0?Math.round(ac/(ac+er)*100):null;document.getElementById('st-total').textContent=questions.length;document.getElementById('st-ac').textContent=ac;document.getElementById('st-er').textContent=er;document.getElementById('st-pct').textContent=pct!==null?pct+'%':'—';const byMat={};questions.forEach(q=>{const m=q.materia||'Sem matéria';if(!byMat[m])byMat[m]={ac:0,er:0,tot:0};byMat[m].ac+=q.acertos||0;byMat[m].er+=q.erros||0;byMat[m].tot++;});const mxT=Math.max(...Object.values(byMat).map(v=>v.ac+v.er),1);document.getElementById('mat-chart').innerHTML=Object.entries(byMat).sort((a,b)=>b[1].tot-a[1].tot).slice(0,7).map(([nm,v])=>{const t=v.ac+v.er,p=t>0?Math.round(v.ac/t*100):0,w=t>0?Math.round(t/mxT*100):5;return`<div class="mat-row"><div class="mat-row-h"><span class="mat-name">${nm}</span><span class="mat-pct">${t>0?p+'%':v.tot+' q'}</span></div><div class="prog-bar"><div class="prog-fill" style="width:${w}%"></div></div></div>`;}).join('')||'<div style="color:var(--muted);font-size:13px">Sem dados</div>';const mxCount=Math.max(...Object.values(byMat).map(v=>v.tot),1);document.getElementById('mat-count-chart').innerHTML=Object.entries(byMat).sort((a,b)=>a[1].tot-b[1].tot).map(([nm,v])=>{const w=Math.round(v.tot/mxCount*100);return`<div class="mat-row"><div class="mat-row-h"><span class="mat-name">${esc(nm)}</span><span class="mat-pct">${v.tot} q</span></div><div class="prog-bar"><div class="prog-fill" style="width:${w}%;background:var(--accent2)"></div></div></div>`;}).join('')||'<div style="color:var(--muted);font-size:13px">Sem dados</div>';const byBan={};questions.forEach(q=>{const b=q.banca||'Outras';byBan[b]=(byBan[b]||0)+1;});const sorted=Object.entries(byBan).sort((a,b)=>b[1]-a[1]).slice(0,6),mx=Math.max(...sorted.map(([,v])=>v),1),cols=['var(--accent)','var(--accent2)','var(--green)','var(--yellow)','#8b5cf6','#ec4899'];document.getElementById('banca-chart').innerHTML=sorted.map(([nm,cnt],i)=>`<div class="bar-g"><div class="bar-v">${cnt}</div><div class="bar-b" style="height:${Math.round(cnt/mx*100)}%;background:${i===0?'var(--accent)':'var(--muted)'}"></div><div class="bar-l">${nm.substring(0,7)}</div></div>`).join('')||'<div style="color:var(--muted);font-size:13px">Sem dados</div>';}
+function renderStats(){renderDesempenhoPeriodo();renderFormasCobranca();renderDiagnosticoErros();renderSubtemas();renderMistura();const ac=questions.reduce((a,q)=>a+(q.acertos||0),0),er=questions.reduce((a,q)=>a+(q.erros||0),0),pct=(ac+er)>0?Math.round(ac/(ac+er)*100):null;document.getElementById('st-total').textContent=questions.length;document.getElementById('st-ac').textContent=ac;document.getElementById('st-er').textContent=er;document.getElementById('st-pct').textContent=pct!==null?pct+'%':'—';const byMat={};questions.forEach(q=>{const m=q.materia||'Sem matéria';if(!byMat[m])byMat[m]={ac:0,er:0,tot:0};byMat[m].ac+=q.acertos||0;byMat[m].er+=q.erros||0;byMat[m].tot++;});const mxT=Math.max(...Object.values(byMat).map(v=>v.ac+v.er),1);document.getElementById('mat-chart').innerHTML=Object.entries(byMat).sort((a,b)=>b[1].tot-a[1].tot).slice(0,7).map(([nm,v])=>{const t=v.ac+v.er,p=t>0?Math.round(v.ac/t*100):0,w=t>0?Math.round(t/mxT*100):5;return`<div class="mat-row"><div class="mat-row-h"><span class="mat-name">${nm}</span><span class="mat-pct">${t>0?p+'%':v.tot+' q'}</span></div><div class="prog-bar"><div class="prog-fill" style="width:${w}%"></div></div></div>`;}).join('')||'<div style="color:var(--muted);font-size:13px">Sem dados</div>';const mxCount=Math.max(...Object.values(byMat).map(v=>v.tot),1);document.getElementById('mat-count-chart').innerHTML=Object.entries(byMat).sort((a,b)=>a[1].tot-b[1].tot).map(([nm,v])=>{const w=Math.round(v.tot/mxCount*100);return`<div class="mat-row"><div class="mat-row-h"><span class="mat-name">${esc(nm)}</span><span class="mat-pct">${v.tot} q</span></div><div class="prog-bar"><div class="prog-fill" style="width:${w}%;background:var(--accent2)"></div></div></div>`;}).join('')||'<div style="color:var(--muted);font-size:13px">Sem dados</div>';const byBan={};questions.forEach(q=>{const b=q.banca||'Outras';byBan[b]=(byBan[b]||0)+1;});const sorted=Object.entries(byBan).sort((a,b)=>b[1]-a[1]).slice(0,6),mx=Math.max(...sorted.map(([,v])=>v),1),cols=['var(--accent)','var(--accent2)','var(--green)','var(--yellow)','#8b5cf6','#ec4899'];document.getElementById('banca-chart').innerHTML=sorted.map(([nm,cnt],i)=>`<div class="bar-g"><div class="bar-v">${cnt}</div><div class="bar-b" style="height:${Math.round(cnt/mx*100)}%;background:${cols[i%cols.length]}"></div><div class="bar-l">${nm.substring(0,7)}</div></div>`).join('')||'<div style="color:var(--muted);font-size:13px">Sem dados</div>';}
 
 // BACKUP — EXPORTAR
 // ===== BACKUP COMPLETO =====
@@ -4410,7 +4408,7 @@ async function exportarBanco(){
   try{localStorage.setItem('questia_last_export',new Date().toISOString());
       localStorage.setItem('questia_qtd_ultimo_export',String(questions.length));}catch(e){}
   renderBackupInfo();
-  notify(`Backup completo: ${questions.length} questões, ${Object.keys(extras.hist).length} dias de histórico, ${extras.respostas.length} respostas`,'ok');
+  notify(`✓ Backup completo: ${questions.length} questões, ${Object.keys(extras.hist).length} dias de histórico, ${extras.respostas.length} respostas`,'ok');
 }
 // Restaura os extras de um backup. "substituir" troca tudo pelo do arquivo;
 // "mesclar" só acrescenta o que falta, sem apagar nada que já está neste navegador.
@@ -4554,17 +4552,17 @@ async function renderBackupInfo(){
     const antigo=tamanhoLocalStorageAntigo();
     let html='';
     if(!idbOk){
-      html=`<div class="import-warning" style="margin:0"><strong>Modo antigo (localStorage).</strong> O IndexedDB não pôde ser aberto neste navegador, então vale o teto de ~5 MB. Exporte backups com frequência.</div>`;
+      html=`<div class="import-warning" style="margin:0">⚠️ <strong>Modo antigo (localStorage).</strong> O IndexedDB não pôde ser aberto neste navegador, então vale o teto de ~5 MB. Exporte backups com frequência.</div>`;
     }else{
       const pct=e&&e.cota?Math.min(100,e.uso/e.cota*100):0;
       const cor=pct>80?'var(--accent)':pct>60?'var(--yellow)':'var(--green)';
       html=`<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px">
           <span style="color:var(--muted)">Espaço usado pelo QuestIA</span>
-          <span style="font-variant-numeric:tabular-nums">${e?fmtBytes(e.uso)+' de '+fmtBytes(e.cota)+' ('+pct.toFixed(1)+'%)':'—'}</span>
+          <span style="font-family:'JetBrains Mono',monospace">${e?fmtBytes(e.uso)+' de '+fmtBytes(e.cota)+' ('+pct.toFixed(1)+'%)':'—'}</span>
         </div>
         <div class="prog-bar"><div class="prog-fill" style="width:${Math.max(pct,1)}%;background:${cor}"></div></div>
         <div style="font-size:12px;color:var(--muted);margin-top:8px">
-          ${e&&e.persistente?'Armazenamento persistente ativo — o navegador não vai descartar seus dados sozinho.':'Armazenamento não persistente: em disco muito cheio o navegador pode descartar os dados. Mantenha o backup .json em dia.'}
+          ${e&&e.persistente?'🔒 Armazenamento persistente ativo — o navegador não vai descartar seus dados sozinho.':'⚠️ Armazenamento não persistente: em disco muito cheio o navegador pode descartar os dados. Mantenha o backup .json em dia.'}
         </div>`;
       if(antigo>0){
         html+=`<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:flex;align-items:center;gap:12px;flex-wrap:wrap">
@@ -4579,7 +4577,7 @@ async function renderBackupInfo(){
   const sl=document.getElementById('snap-list');
   if(sl){
     const snaps=await listarSnapshots();
-    sl.innerHTML=snaps.length?snaps.map(s=>`<div class="import-preview-row"><span><strong style="font-variant-numeric:tabular-nums;font-size:12px">${s.data}</strong> <span style="color:var(--muted);font-size:12px">— ${s.qtd} questões</span></span><button class="btn btn-outline btn-sm" onclick="restaurarSnapshot('${s.chave}')">Restaurar</button></div>`).join('')
+    sl.innerHTML=snaps.length?snaps.map(s=>`<div class="import-preview-row"><span><strong style="font-family:'JetBrains Mono',monospace;font-size:12px">${s.data}</strong> <span style="color:var(--muted);font-size:12px">— ${s.qtd} questões</span></span><button class="btn btn-outline btn-sm" onclick="restaurarSnapshot('${s.chave}')">Restaurar</button></div>`).join('')
       :'<div style="color:var(--muted);font-size:13px">Nenhum snapshot ainda — o primeiro é criado assim que você abrir o app com questões no banco.</div>';
   }
 }
@@ -4595,7 +4593,7 @@ function iniciarImport(event){
       const questoes=data.questoes||(Array.isArray(data)?data:null);
       if(!questoes||!questoes.length){notify('Arquivo inválido ou sem questões','err');return;}
       pendingImportData=questoes;pendingImportExtras=(data&&data.extras&&typeof data.extras==='object')?data.extras:null;
-      document.getElementById('import-warning').innerHTML=questions.length>0?`<strong>Atenção:</strong> Você tem ${questions.length} questão(ões) no banco atual. Escolha como proceder abaixo.`:`<strong>ℹ️ Banco vazio.</strong> As questões serão adicionadas normalmente.`;
+      document.getElementById('import-warning').innerHTML=questions.length>0?`<strong>⚠️ Atenção:</strong> Você tem ${questions.length} questão(ões) no banco atual. Escolha como proceder abaixo.`:`<strong>ℹ️ Banco vazio.</strong> As questões serão adicionadas normalmente.`;
       const ac=questoes.reduce((a,q)=>a+(q.acertos||0),0),er=questoes.reduce((a,q)=>a+(q.erros||0),0),mats=[...new Set(questoes.map(q=>q.materia).filter(Boolean))];
       document.getElementById('import-preview').innerHTML=`<div class="import-preview-row"><span class="import-preview-label">Questões no arquivo</span><span class="import-preview-val">${questoes.length}</span></div><div class="import-preview-row"><span class="import-preview-label">Matérias</span><span class="import-preview-val" style="font-family:inherit;font-size:12px">${mats.join(', ')||'—'}</span></div><div class="import-preview-row"><span class="import-preview-label">Acertos registrados</span><span class="import-preview-val">${ac}</span></div><div class="import-preview-row"><span class="import-preview-label">Erros registrados</span><span class="import-preview-val">${er}</span></div>${(()=>{const x=data&&data.extras;if(!x)return '<div class="import-preview-row"><span class="import-preview-label">Histórico, resumos e estatísticas</span><span class="import-preview-val" style="font-family:inherit;font-size:12px;color:var(--yellow)">não vêm neste arquivo (backup antigo, só questões)</span></div>';let nr=0,nc=0;try{nr=JSON.parse((x.localStorage||{}).questia_resumos||'[]').length;nc=JSON.parse((x.localStorage||{}).questia_cards||'[]').length;}catch(e){}return '<div class="import-preview-row"><span class="import-preview-label">Dias de histórico</span><span class="import-preview-val">'+Object.keys(x.hist||{}).length+'</span></div><div class="import-preview-row"><span class="import-preview-label">Respostas registradas</span><span class="import-preview-val">'+((x.respostas||[]).length)+'</span></div><div class="import-preview-row"><span class="import-preview-label">Resumos · flashcards</span><span class="import-preview-val">'+nr+' · '+nc+'</span></div>';})()}<div class="import-preview-row"><span class="import-preview-label">Exportado em</span><span class="import-preview-val" style="font-family:inherit;font-size:12px">${data.exportadoEm?new Date(data.exportadoEm).toLocaleDateString('pt-BR'):'—'}</span></div>`;
       document.getElementById('import-modal').classList.add('open');
@@ -4650,18 +4648,18 @@ async function confirmarImport(modo){
   else{const ids=new Set(questions.map(q=>q.id));const novas=pendingImportData.filter(q=>!ids.has(q.id)).map(importQ);
     const progresso=pendingImportExtras?await atualizarProgressoMesclado(pendingImportData,pendingImportExtras.respostas):0;
     {const porIdC=new Map(questions.map(q=>[q.id,q]));pendingImportData.forEach(qi=>{const q=porIdC.get(qi.id);if(q&&qi.comentarioPessoal&&(!q.comentarioPessoal||(qi.comentarioPessoal.em||'')>(q.comentarioPessoal.em||'')))q.comentarioPessoal=qi.comentarioPessoal;});}
-    if(progresso)setTimeout(()=>notify(`Progresso atualizado em ${progresso} questões respondidas no outro aparelho`,'ok'),5000);
+    if(progresso)setTimeout(()=>notify(`✓ Progresso atualizado em ${progresso} questões respondidas no outro aparelho`,'ok'),5000);
     questions.push(...novas);const dup=pendingImportData.length-novas.length;if(dup>0)notify(`Mesclado! ${novas.length} adicionadas, ${dup} já existiam.`,'ok');}
   save();pendingImportData=null;
   if(pendingImportExtras){
     try{
       const r=await aplicarExtras(pendingImportExtras,modo);
-      setTimeout(()=>notify(`Histórico restaurado: ${r.dias} dias, ${r.respostas} respostas, ${r.chaves} itens (resumos, cards, configurações)`,'ok'),2500);
-    }catch(err){console.error('[QuestIA] extras do backup:',err);setTimeout(()=>notify('Questões importadas, mas o histórico falhou: '+(err&&err.message||err),'err'),2500);}
+      setTimeout(()=>notify(`✓ Histórico restaurado: ${r.dias} dias, ${r.respostas} respostas, ${r.chaves} itens (resumos, cards, configurações)`,'ok'),2500);
+    }catch(err){console.error('[QuestIA] extras do backup:',err);setTimeout(()=>notify('⚠️ Questões importadas, mas o histórico falhou: '+(err&&err.message||err),'err'),2500);}
     pendingImportExtras=null;
   }
   updateSidebar();renderBackupInfo();
-  notify(modo==='substituir'?`Banco substituído com ${questions.length} questões`:`${questions.length} questões no banco após mesclagem`,'ok');
+  notify(modo==='substituir'?`✓ Banco substituído com ${questions.length} questões!`:`✓ ${questions.length} questões no banco após mesclagem!`,'ok');
 }
 // ===== APLICAR TAXONOMIA =====
 // Recebe o .json de taxonomia (id -> subtema/materia/origem) e atualiza SÓ esses
@@ -4724,7 +4722,7 @@ function carregarTaxonomia(event){
       const sep=separarOrigem(q.subtema);q.subtema=sep.subtema;q.origem=sep.origem;normalizadas++;
     });
     save();updateSidebar();renderBackupInfo();
-    notify(`Taxonomia aplicada — ${casadas} questões${normalizadas?`, ${normalizadas} normalizadas pela regra`:''}`,'ok');
+    notify(`✓ Taxonomia aplicada — ${casadas} questões${normalizadas?`, ${normalizadas} normalizadas pela regra`:''}`,'ok');
   };
   reader.readAsText(file);
 }
@@ -4781,7 +4779,7 @@ function exportarListaTabelas(){
   a.href=url;a.download='questia-tabelas-pedido.json';a.click();URL.revokeObjectURL(url);
   document.getElementById('tab-info').innerHTML=
     `<div class="backup-stat"><strong>${alvo.length}</strong> questões na lista. Leve o arquivo para o TEC.</div>`;
-  notify(`Lista de ${alvo.length} questões baixada`,'ok');
+  notify(`✓ Lista de ${alvo.length} questões baixada`,'ok');
 }
 function carregarCorrecaoTabelas(event){
   const input=event.target;
@@ -4824,7 +4822,7 @@ function carregarCorrecaoTabelas(event){
     document.getElementById('tab-info').innerHTML=
       `<div class="backup-stat"><strong>${aplicar.length}</strong> enunciados corrigidos`
       +(semDono?` · ${semDono} fora do banco`:'')+(semGanho?` · ${semGanho} sem ganho`:'')+`</div>`;
-    notify(`${aplicar.length} enunciados corrigidos — nada mais foi alterado`,'ok');
+    notify(`✓ ${aplicar.length} enunciados corrigidos — nada mais foi alterado`,'ok');
   };
   reader.readAsText(file);
 }
@@ -5225,14 +5223,14 @@ function praticaMenu(){
   if(real.pratico){renderPratica(real,true);return;}
   const box=document.getElementById('fc-pratica');
   box.style.display='block';
-  box.innerHTML=`<div class="pratica-box"><div class="pratica-tit" style="margin-bottom:8px">Na prática — esta questão ainda não tem. Como quer gerar?</div>
+  box.innerHTML=`<div class="pratica-box"><div class="pratica-tit" style="margin-bottom:8px">💡 Na prática — esta questão ainda não tem. Como quer gerar?</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="note-btn" onclick="praticaCopiarExterno(true)" title="Copia o pedido pronto e abre o Claude Desktop numa conversa nova">Copiar e abrir no Claude <small>(grátis)</small></button>
-      <button class="note-btn" onclick="praticaCopiarExterno(false)" title="Copia o pedido pronto para colar em qualquer IA (Claude.ai, ChatGPT…)">Só copiar o pedido <small>(grátis)</small></button>
-      <button class="note-btn" onclick="abrirColarPratica()" title="Cole aqui o JSON que a IA externa devolveu">Colar resposta</button>
-      <button class="note-btn" onclick="gerarPratica(false)" title="Gera aqui mesmo, usando a chave da Anthropic">Gerar pela API <small>(gasta crédito)</small></button>
+      <button class="note-btn" onclick="praticaCopiarExterno(true)" title="Copia o pedido pronto e abre o Claude Desktop numa conversa nova">🚀 Copiar e abrir no Claude <small>(grátis)</small></button>
+      <button class="note-btn" onclick="praticaCopiarExterno(false)" title="Copia o pedido pronto para colar em qualquer IA (Claude.ai, ChatGPT…)">📋 Só copiar o pedido <small>(grátis)</small></button>
+      <button class="note-btn" onclick="abrirColarPratica()" title="Cole aqui o JSON que a IA externa devolveu">📥 Colar resposta</button>
+      <button class="note-btn" onclick="gerarPratica(false)" title="Gera aqui mesmo, usando a chave da Anthropic">⚡ Gerar pela API <small>(gasta crédito)</small></button>
     </div>
-    <div class="dash-cap" style="margin-top:8px">IA externa: copie o pedido, cole na IA, copie o JSON que ela devolver e clique em <b>Colar resposta</b>. Fica salvo nesta questão, igual ao gerado pela API.</div></div>`;
+    <div class="dash-cap" style="margin-top:8px">IA externa: copie o pedido, cole na IA, copie o JSON que ela devolver e clique em <b>📥 Colar resposta</b>. Fica salvo nesta questão, igual ao gerado pela API.</div></div>`;
 }
 async function praticaCopiarExterno(abrir){
   const q=dueQueue[dueIdx];if(!q)return;
@@ -5242,7 +5240,7 @@ async function praticaCopiarExterno(abrir){
     +'FORMATO DA RESPOSTA: responda SOMENTE com o JSON abaixo, preenchido (sem texto antes ou depois). Copie "id" e "impressao" exatamente como estão.\n'
     +JSON.stringify(formato);
   if(abrir){await abrirNoClaude(prompt);}
-  else{const ok=await copiarTextoParaClipboard(prompt);notify(ok?'Pedido copiado — cole na IA e depois use Colar resposta':'Não consegui copiar','ok');}
+  else{const ok=await copiarTextoParaClipboard(prompt);notify(ok?'📋 Pedido copiado — cole na IA e depois use 📥 Colar resposta':'Não consegui copiar','ok');}
 }
 async function gerarPratica(refazer){
   const q=dueQueue[dueIdx];
@@ -5255,7 +5253,7 @@ async function gerarPratica(refazer){
   praticaGerando=true;
   const box=document.getElementById('fc-pratica');
   box.style.display='block';
-  box.innerHTML='<div class="pratica-box"><div class="pratica-carregando">Gerando o "Na prática"… (alguns segundos)</div></div>';
+  box.innerHTML='<div class="pratica-box"><div class="pratica-carregando">💡 Gerando o "Na prática"… (alguns segundos)</div></div>';
   const prompt=praticaPrompt(real);
   let d,modelo=MODELO_PRATICA;
   try{
@@ -5269,7 +5267,7 @@ async function gerarPratica(refazer){
     if(q!==real)q.pratico=real.pratico;
     save();
     renderPratica(real,true);
-    notify('"Na prática" gerado e salvo nesta questão','ok');
+    notify('💡 "Na prática" gerado e salvo nesta questão','ok');
   }catch(e){
     const msg=e.status===401?(getChaveDireta()?'chave inválida (a chave sk-ant-... salva neste navegador foi recusada)':e.message):e.status===429?'limite de uso atingido, tente em instantes':/credit|balance|billing/i.test(e.message)?'sem créditos na conta da Anthropic':e.message;
     box.innerHTML=`<div class="pratica-box"><div class="pratica-erro">Não consegui gerar: ${esc(msg)}</div></div>`;
@@ -5282,19 +5280,19 @@ function renderPratica(q,aberto){
   const p=q&&q.pratico;
   if(!p){box.style.display='none';box.innerHTML='';return;}
   const partes=[];
-  if(p.alerta)partes.push(`<div class="pratica-alerta">${praticaFmt(p.alerta)}</div>`);
-  if(p.cenario)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">Na vida real</div><div>${praticaFmt(p.cenario)}</div></div>`);
-  if(Array.isArray(p.passos)&&p.passos.length)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">Passo a passo</div><ol>${p.passos.map(x=>`<li>${praticaFmt(x)}</li>`).join('')}</ol></div>`);
-  if(p.contraste)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">E se mudasse um detalhe?</div><div>${praticaFmt(p.contraste)}</div></div>`);
-  if(p.resumo)partes.push(`<div class="pratica-bloco pratica-resumo"><div class="pratica-tit">Resumo essencial</div><div>${praticaFmt(p.resumo)}</div></div>`);
-  if(Array.isArray(p.distorcoes)&&p.distorcoes.length)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">Como a banca distorce</div><ul>${p.distorcoes.map(x=>`<li><span class="pratica-errado">“${praticaFmt(x.banca)}”</span><br>→ ${praticaFmt(x.certo)}</li>`).join('')}</ul></div>`);
-  if(p.conecta)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">Conecta com</div><div>${praticaFmt(p.conecta)}</div></div>`);
-  if(p.teste&&p.teste.pergunta)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">Teste rápido</div><div>${praticaFmt(p.teste.pergunta)}</div><details class="pratica-resp"><summary>Ver resposta</summary><div>${praticaFmt(p.teste.resposta)}</div></details></div>`);
+  if(p.alerta)partes.push(`<div class="pratica-alerta">⚠️ ${praticaFmt(p.alerta)}</div>`);
+  if(p.cenario)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">🎯 Na vida real</div><div>${praticaFmt(p.cenario)}</div></div>`);
+  if(Array.isArray(p.passos)&&p.passos.length)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">🔢 Passo a passo</div><ol>${p.passos.map(x=>`<li>${praticaFmt(x)}</li>`).join('')}</ol></div>`);
+  if(p.contraste)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">⚖️ E se mudasse um detalhe?</div><div>${praticaFmt(p.contraste)}</div></div>`);
+  if(p.resumo)partes.push(`<div class="pratica-bloco pratica-resumo"><div class="pratica-tit">📌 Resumo essencial</div><div>${praticaFmt(p.resumo)}</div></div>`);
+  if(Array.isArray(p.distorcoes)&&p.distorcoes.length)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">🪤 Como a banca distorce</div><ul>${p.distorcoes.map(x=>`<li><span class="pratica-errado">“${praticaFmt(x.banca)}”</span><br>→ ${praticaFmt(x.certo)}</li>`).join('')}</ul></div>`);
+  if(p.conecta)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">🔗 Conecta com</div><div>${praticaFmt(p.conecta)}</div></div>`);
+  if(p.teste&&p.teste.pergunta)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">✅ Teste rápido</div><div>${praticaFmt(p.teste.pergunta)}</div><details class="pratica-resp"><summary>Ver resposta</summary><div>${praticaFmt(p.teste.resposta)}</div></details></div>`);
   const quando=p.geradoEm?new Date(p.geradoEm).toLocaleDateString('pt-BR'):'';
   box.style.display='block';
-  box.innerHTML=`<details class="pratica-box"${aberto?' open':''}><summary>Na prática <small>salvo${quando?' em '+quando:''}</small></summary>`
+  box.innerHTML=`<details class="pratica-box"${aberto?' open':''}><summary>💡 Na prática <small>salvo${quando?' em '+quando:''}</small></summary>`
     +partes.join('')
-    +`<div class="pratica-rodape"><span>Gerado por IA a partir do comentário do professor — confira números com a lei.</span><button class="note-btn" onclick="gerarPratica(true)">Refazer</button></div></details>`;
+    +`<div class="pratica-rodape"><span>Gerado por IA a partir do comentário do professor — confira números com a lei.</span><button class="note-btn" onclick="gerarPratica(true)">↻ Refazer</button></div></details>`;
 }
 
 // ===== 💡 NA PRÁTICA EM LOTE (gerado fora do site) =====
@@ -5396,7 +5394,7 @@ function renderStatusLotePratica(){
   const dias=d=>{const n=Math.floor((Date.now()-new Date(d).getTime())/86400000);return n<=0?'hoje':n===1?'ontem':`há ${n} dias`;};
   el.innerHTML=`<div class="lotepr-nums"><div><b>${com}</b><span>já têm "Na prática"</span></div><div><b>${pend}</b><span>aguardando retorno</span></div><div><b>${Math.max(0,faltam)}</b><span>ainda sem</span></div></div>`
     +(lotes.length?`<div class="lotepr-lotes">${lotes.map(l=>`<div class="lotepr-lote"><span><b>${esc(l.nome)}</b> · ${l.ids.length} questões · exportado ${dias(l.criadoEm)}${l.destino?' · '+esc(l.destino):''}</span><button class="btn btn-ghost btn-sm" onclick="liberarLotePratica('${esc(l.nome).replace(/'/g,"\\'")}')">liberar</button></div>`).join('')}</div>`
-      :`<div class="lotepr-vazio">Nenhum lote aguardando retorno. É só clicar em <b>Exportar próximo lote</b>.</div>`);
+      :`<div class="lotepr-vazio">Nenhum lote aguardando retorno. É só clicar em <b>📤 Exportar próximo lote</b>.</div>`);
 }
 async function exportarLotePratica(){
   const n=Math.max(1,Math.min(300,+(document.getElementById('lotepr-n')||{}).value||50));
@@ -5412,13 +5410,13 @@ async function exportarLotePratica(){
     return {id:q.id,impressao:impressaoQuestao(q),materia:q.materia||'',subtema:q.subtema||'',
       material:montarTextoDeQuestao(q),apoio:blocoIrmas||'',anotacoes:notas||''};});
   const payload={tipo:'questia-pratica-pedido',versao:2,lote:nome,geradoEm:new Date().toISOString(),
-    total:itens.length,instrucoes:'mesmas regras e blocos do botão Na prática',itens};
+    total:itens.length,instrucoes:'mesmas regras e blocos do botão 💡 Na prática',itens};
   const blob=new Blob([JSON.stringify(payload,null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download=`questia-pratica-pedido-lote${seq}-${itens.length}q-${today()}.json`;document.body.appendChild(a);a.click();a.remove();
-  document.getElementById('lotepr-info').textContent=`${nome} exportado com ${itens.length} questões. Ele fica "aguardando retorno" até você importar a resposta — a próxima exportação já pula essas questões.`;
+  document.getElementById('lotepr-info').textContent=`📤 ${nome} exportado com ${itens.length} questões. Ele fica "aguardando retorno" até você importar a resposta — a próxima exportação já pula essas questões.`;
   renderStatusLotePratica();
-  notify(`${nome}: ${itens.length} questões exportadas`,'ok');
+  notify(`📤 ${nome}: ${itens.length} questões exportadas`,'ok');
 }
 // Aceita o arquivo OU o texto colado da resposta de qualquer IA: tira cercas ```json,
 // texto antes/depois e aceita tanto {itens:[...]} quanto a lista pura [...].
@@ -5478,8 +5476,8 @@ function aplicarLotePratica(d){
     {const saiu=new Set([...aplicar.map(o=>String(o.q.id)),...rec.jaTinha.map(String)]);
      salvarLotesPratica(lerLotesPratica().map(l=>({...l,ids:(l.ids||[]).filter(id=>!saiu.has(String(id)))})).filter(l=>l.ids.length));
      renderStatusLotePratica();}
-    document.getElementById('lotepr-info').textContent=`${aplicar.length} questões receberam o "Na prática".`+(rec.textoMudou.length?` ${rec.textoMudou.length} recusadas por texto alterado.`:'');
-    notify(`"Na prática" gravado em ${aplicar.length} questões`,'ok');
+    document.getElementById('lotepr-info').textContent=`📥 ${aplicar.length} questões receberam o "Na prática".`+(rec.textoMudou.length?` ${rec.textoMudou.length} recusadas por texto alterado.`:'');
+    notify(`📥 "Na prática" gravado em ${aplicar.length} questões`,'ok');
     {const atual=dueQueue[dueIdx],achou=atual&&aplicar.find(o=>o.q.id===atual.id);if(achou)renderPratica(achou.q,true);}
   }
 }
@@ -5491,7 +5489,7 @@ async function copiaEColaQuestao(){
   if(!texto){notify('Nenhuma questão ativa para copiar','err');return;}
   const ok=await copiarTextoParaClipboard(texto);
   const semComent=!document.getElementById('fc-ans').classList.contains('show');
-  notify(ok?(semComent?'Copiado — sem o comentário do professor (responda a questão antes para ele entrar)':'Enunciado + comentário copiados — é só colar'):'Não consegui copiar','ok');
+  notify(ok?(semComent?'📄 Copiado — sem o comentário do professor (responda a questão antes para ele entrar)':'📄 Enunciado + comentário copiados — é só colar'):'Não consegui copiar','ok');
 }
 async function copiarQuestaoAtual(){
   const texto=montarTextoQuestaoAtual();
@@ -5519,7 +5517,7 @@ function atualizarBadgeLoteClaude(){
   const btn=document.getElementById('claude-lote-btn');
   if(!btn)return;
   const n=lerLoteClaude().length;
-  btn.textContent=`Lote Claude (${n}/${CLAUDE_LOTE_MAX})`;
+  btn.textContent=`➕ Lote Claude (${n}/${CLAUDE_LOTE_MAX})`;
 }
 // Copia o lote e tenta abrir o Claude Desktop já com o prompt preenchido, usando
 // o esquema de link claude://. Isso só funciona se o app Claude Desktop estiver
@@ -5555,7 +5553,7 @@ async function dispararLoteParaClaude(lote){
   const corpo=lote.map((t,i)=>lote.length>1?`### Questão ${i+1}\n\n${t}`:t).join('\n\n---\n\n');
   const prompt=cabecalho+corpo;
   const ok=await copiarTextoParaClipboard(prompt);
-  notify(ok?`Lote de ${lote.length} questão(ões) copiado! Tentando abrir o Claude Desktop…`:`Copiar falhou — tentando abrir o Claude Desktop mesmo assim…`,'ok');
+  notify(ok?`📋 Lote de ${lote.length} questão(ões) copiado! Tentando abrir o Claude Desktop…`:`Copiar falhou — tentando abrir o Claude Desktop mesmo assim…`,'ok');
   const q=encodeURIComponent(prompt.slice(0,13500)); // limite do link claude://
   window.location.href=`claude://claude.ai/new?q=${q}`;
 }
@@ -5582,7 +5580,7 @@ async function adicionarAoLoteClaude(){
     await dispararLoteParaClaude(lote);
     atualizarBadgeLoteClaude();
   }else if(!estourou){
-    notify(`Adicionada ao lote (${lote.length}/${CLAUDE_LOTE_MAX})`,'ok');
+    notify(`➕ Adicionada ao lote (${lote.length}/${CLAUDE_LOTE_MAX})`,'ok');
   }
 }
 // Envia manualmente o lote atual (mesmo incompleto) e zera o contador.
@@ -5622,7 +5620,7 @@ function enviarAnotacao(){
   });
   saveResumos();
   fecharAnotacao();
-  notify('Anotado no resumo','ok');
+  notify('📝 Anotado no resumo!','ok');
   if(document.getElementById('page-resumos').classList.contains('active'))renderResumos();
 }
 function deleteResumo(id){
@@ -5648,8 +5646,8 @@ function renderResumos(){
   if(filtroMateria)lista=lista.filter(r=>r.materia===filtroMateria);
   if(busca)lista=lista.filter(r=>(r.nota+' '+r.subtema).toLowerCase().includes(busca));
   if(!lista.length){
-    wrap.innerHTML=`<div class="empty-state"><div class="empty-icon"></div><div class="empty-title">Nenhuma anotação ainda</div>
-      <div class="empty-sub">Durante o estudo, depois de responder, clique em <strong>Anotar</strong> junto do comentário para começar a construir seu resumo.</div></div>`;
+    wrap.innerHTML=`<div class="empty-state"><div class="empty-icon">🗒️</div><div class="empty-title">Nenhuma anotação ainda</div>
+      <div class="empty-sub">Durante o estudo, depois de responder, clique em <strong>📝 Anotar</strong> junto do comentário para começar a construir seu resumo.</div></div>`;
     return;
   }
   // Agrupa matéria → subtema, preservando a ordem de chegada dentro de cada subtema
@@ -5675,7 +5673,7 @@ function renderResumos(){
             ${r.nota?`<div class="resumo-nota">${esc(r.nota)}</div>`:''}
             <div class="resumo-foot">
               <span class="resumo-data">${new Date(r.data).toLocaleDateString('pt-BR')}${r.questaoTrecho?' · '+esc(r.questaoTrecho.slice(0,70))+(r.questaoTrecho.length>70?'…':''):''}</span>
-              <button class="resumo-del" onclick="deleteResumo(${JSON.stringify(r.id)})" title="Excluir" aria-label="Excluir">${ico('lixo')}</button>
+              <button class="resumo-del" onclick="deleteResumo(${JSON.stringify(r.id)})" title="Excluir">🗑</button>
             </div>
           </div>`).join('')}
         </div>`;
@@ -5709,7 +5707,7 @@ function exportResumos(){
   const a=document.createElement('a');
   const dateStr=new Date().toLocaleDateString('pt-BR').replace(/\//g,'-');
   a.href=url;a.download=`questia-resumo-${dateStr}.md`;a.click();URL.revokeObjectURL(url);
-  notify('Resumo exportado em Markdown','ok');
+  notify('✓ Resumo exportado em Markdown!','ok');
 }
 // No TEC, a correção de um item errado mostra o trecho que estava ERRADO riscado (vermelho)
 // e o trecho que o CORRIGE ao lado (azul, negrito). O app só desenha o risco quando o texto
@@ -6499,7 +6497,7 @@ async function previewTec(r,nArquivos){
       </div>
     </div>`:'';
   const listaMat=Object.entries(mats).sort((a,b)=>b[1]-a[1])
-    .map(([m,n])=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${esc(m)}</span><span style="font-variant-numeric:tabular-nums;color:var(--muted)">${n}</span></div>`).join('');
+    .map(([m,n])=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${esc(m)}</span><span style="font-family:'JetBrains Mono',monospace;color:var(--muted)">${n}</span></div>`).join('');
   const listaDup=parecidas.length?`
     <div style="margin-top:16px;padding:14px 16px;background:var(--yellow-light);border:1px solid rgba(217,119,6,.3);border-radius:var(--radius)">
       <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-size:13px;font-weight:600;color:var(--yellow-text)">
@@ -6509,7 +6507,7 @@ async function previewTec(r,nArquivos){
       <div style="font-size:12px;color:var(--yellow-text);margin-top:8px;line-height:1.6">Texto praticamente igual ao de uma questão que já está no banco, <strong>e com os mesmos números</strong> — questão de cálculo com valores diferentes não é acusada.</div>
       <div style="max-height:200px;overflow:auto;margin-top:10px;font-size:12px;line-height:1.6">
         ${parecidas.slice(0,30).map(p=>`<div style="padding:7px 0;border-top:1px solid rgba(217,119,6,.2)">
-          <div style="font-variant-numeric:tabular-nums;font-size:11px;color:var(--muted)">#${p.novo.qid} ~ ${Math.round(p.sc*100)}% igual a ${p.ex._lote?'outra deste lote (#'+p.ex.id+')':'#'+p.ex.id}</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted)">#${p.novo.qid} ~ ${Math.round(p.sc*100)}% igual a ${p.ex._lote?'outra deste lote (#'+p.ex.id+')':'#'+p.ex.id}</div>
           <div style="color:var(--ink2)">${esc(semMarcadorImg(p.novo.enunciado).replace(/\s+/g,' ').slice(0,120))}…</div>
         </div>`).join('')}
         ${parecidas.length>30?`<div style="padding-top:8px;color:var(--muted)">… e mais ${parecidas.length-30}</div>`:''}
@@ -6539,13 +6537,13 @@ async function previewTec(r,nArquivos){
     </div>`:'';
   const listaProb=r.problemas.length?`
     <div style="margin-top:16px">
-      <div style="font-size:11px;font-weight:600;color:var(--accent);margin-bottom:8px">Rejeitadas — não entram</div>
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--accent);margin-bottom:8px">Rejeitadas — não entram</div>
       <div style="font-size:12px;line-height:1.7;color:var(--ink2);margin-bottom:10px">${resumoProb}</div>
       ${dicaFormato}
       <details style="margin-top:8px">
         <summary style="font-size:12px;color:var(--muted);cursor:pointer">ver uma a uma</summary>
         <div style="max-height:180px;overflow:auto;font-size:12px;line-height:1.7;color:var(--ink2);margin-top:6px">
-          ${r.problemas.map(p=>`<div>· questão ${esc(p.numero)}${p.qid?` <span style="font-variant-numeric:tabular-nums">#${p.qid}</span>`:''} — ${esc(p.motivo)}</div>`).join('')}
+          ${r.problemas.map(p=>`<div>· questão ${esc(p.numero)}${p.qid?` <span style="font-family:'JetBrains Mono',monospace">#${p.qid}</span>`:''} — ${esc(p.motivo)}</div>`).join('')}
         </div>
       </details>
       <div style="font-size:12px;color:var(--muted);margin-top:8px">Questão sem gabarito confiável fica de fora de propósito: importar com gabarito inventado ensinaria o erro como se fosse acerto.</div>
@@ -6557,14 +6555,14 @@ async function previewTec(r,nArquivos){
   const emConflito=(pendingTec||[]).filter(q=>q.conflito&&q.conflito.tipo==='professor');
   const listaConf=emConflito.length?`
     <div style="margin-top:16px;padding:12px;border-radius:10px;background:var(--yellow-light);border:1px solid var(--yellow-border)">
-      <div style="font-size:13px;font-weight:600;color:var(--yellow-text)">${emConflito.length} com gabarito em conflito</div>
-      <div style="font-size:12px;color:var(--yellow-text);margin-top:8px;line-height:1.6">O comentário do professor aponta uma alternativa diferente da que está na linha <strong>Gabarito:</strong> do arquivo. Elas entram marcadas — depois é só abrir <strong>Banco → Conferir gabaritos</strong> e decidir uma a uma.</div>
-      <div style="max-height:150px;overflow:auto;margin-top:10px;font-size:11px;font-variant-numeric:tabular-nums;color:var(--yellow-text);line-height:1.8">
+      <div style="font-size:13px;font-weight:700;color:var(--yellow-text)">⚠️ ${emConflito.length} com gabarito em conflito</div>
+      <div style="font-size:12px;color:var(--yellow-text);margin-top:8px;line-height:1.6">O comentário do professor aponta uma alternativa diferente da que está na linha <strong>Gabarito:</strong> do arquivo. Elas entram marcadas — depois é só abrir <strong>Banco → 🔍 Conferir gabaritos</strong> e decidir uma a uma.</div>
+      <div style="max-height:150px;overflow:auto;margin-top:10px;font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--yellow-text);line-height:1.8">
         ${emConflito.slice(0,20).map(q=>`<div>#${q.qid} — arquivo: ${'ABCDE'[q.conflito.de]||'?'} · professor: ${esc(q.conflito.letraProf||'')} (${q.conflito.conf})</div>`).join('')}
         ${emConflito.length>20?`<div>… e mais ${emConflito.length-20}</div>`:''}
       </div>
     </div>`:'';
-  detalhe.innerHTML=`<div style="font-size:11px;font-weight:600;color:var(--muted);margin-bottom:8px">Por matéria</div>${listaMat}${listaAtu}${listaConf}${listaDup}${listaProb}`;
+  detalhe.innerHTML=`<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:8px">Por matéria</div>${listaMat}${listaAtu}${listaConf}${listaDup}${listaProb}`;
   atualizarBotaoTec();
   document.getElementById('tec-modal').classList.add('open');
 }
@@ -6702,7 +6700,7 @@ function confirmarImportTec(){
   const partes=[];
   if(n)partes.push(`${n} importadas`);
   if(atu.mudadas)partes.push(`${atu.mudadas} corrigidas sem perder agendamento`);
-  notify(''+(partes.join(' · ')||'nada a fazer')
+  notify('✓ '+(partes.join(' · ')||'nada a fazer')
     +(atu.gabPreservado?` (${atu.gabPreservado} com gabarito seu preservado)`:''),'ok');
 }
 
@@ -6753,7 +6751,7 @@ function conferirGabaritos(){
       </div>
       ${achados.map((a,i)=>`
         <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px">
-          <div style="display:flex;justify-content:space-between;gap:10px;font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted)">
+          <div style="display:flex;justify-content:space-between;gap:10px;font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--muted)">
             <span>#${esc(String(a.id))} · ${esc(a.materia)}</span>
             <span style="color:${a.conf==='alta'?'var(--green)':'var(--yellow)'}">${a.conf==='alta'?'confiança alta':'confiança média'}${a.viaTexto?' · casou pelo texto':' · casou pela letra'}</span>
           </div>
@@ -6784,7 +6782,7 @@ function aplicarConferencia(){
     n++;
   });
   save();document.getElementById('conf-modal').classList.remove('open');
-  renderBanco();notify(`${n} gabarito(s) corrigido(s)`,'ok');
+  renderBanco();notify(`✓ ${n} gabarito(s) corrigido(s)`,'ok');
 }
 // Preenche gabTexto nas questões que ainda não têm — as que já estavam no banco antes
 // desta versão. Sem isso a âncora de texto só valeria para importações novas.
@@ -6828,7 +6826,7 @@ try {
   localStorage.setItem('questia_test','1');
   localStorage.removeItem('questia_test');
 } catch(e) {
-  document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;text-align:center;padding:20px"><div><div style="font-size:48px;margin-bottom:16px"></div><h2 style="margin-bottom:8px">Armazenamento bloqueado</h2><p style="color:#666;max-width:400px">Seu navegador está bloqueando o armazenamento local. Verifique se não está em modo privado/anônimo e tente novamente.</p></div></div>';
+  document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;text-align:center;padding:20px"><div><div style="font-size:48px;margin-bottom:16px">⚠️</div><h2 style="margin-bottom:8px">Armazenamento bloqueado</h2><p style="color:#666;max-width:400px">Seu navegador está bloqueando o armazenamento local. Verifique se não está em modo privado/anônimo e tente novamente.</p></div></div>';
 }
 
 // ===== PINCEL =====
@@ -7179,7 +7177,7 @@ function rkPendSalvar(){
   rkCfg.metrica=m.resp?'resp':'pct';
   rkSalvarCfg();rkSalvarHist();
   const n=linhas.length,dia=rkPend.dia;rkPend=null;
-  renderRanking();notify('Ranking de '+dia+' salvo — '+n+' linhas','ok');
+  renderRanking();notify('✓ Ranking de '+dia+' salvo — '+n+' linhas','ok');
 }
 function rkApagarDia(dia){
   if(!confirm('Apagar o snapshot de '+dia+'?'))return;
@@ -7253,8 +7251,8 @@ async function renderRanking(){
     const c=rkPend.cand[rkPend.sel],cols=rkColunas(c),m=rkPend.mapa;
     const opt=(sel)=>'<option value="">— (não tem)</option>'+cols.map(x=>'<option value="'+esc(x)+'"'+(x===sel?' selected':'')+'>'+esc(x)+'</option>').join('');
     const campo=(rot,k,dica)=>'<div><label class="config-label">'+rot+'</label><select class="config-select" onchange="rkPendSet(\''+k+'\',this.value)">'+opt(m[k])+'</select>'+(dica?'<div style="font-size:11px;color:var(--muted);margin-top:4px">'+dica+'</div>':'')+'</div>';
-    html+='<div class="card" style="padding:22px;margin-bottom:22px;border-color:var(--border2)">'
-      +'<div class="chart-title">Importando ranking — confira as colunas</div>'
+    html+='<div class="card" style="padding:22px;margin-bottom:22px;border-color:rgba(37,99,235,.4)">'
+      +'<div class="chart-title">📥 Importando ranking — confira as colunas</div>'
       +'<div style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:14px">Escolhi automaticamente a maior lista do arquivo ('+c.linhas.length+' linhas). Se as colunas abaixo estiverem trocadas, corrija; a escolha fica lembrada para os próximos dias.</div>'
       +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:16px">'
       +'<div><label class="config-label">Lista</label><select class="config-select" onchange="rkPendSet(\'sel\',this.value)">'+rkPend.cand.slice(0,12).map((x,i)=>'<option value="'+i+'"'+(i===rkPend.sel?' selected':'')+'>'+esc(x.rotulo)+' · '+x.linhas.length+' linhas</option>').join('')+'</select></div>'
@@ -7264,13 +7262,13 @@ async function renderRanking(){
       +'<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><tr>'+cols.slice(0,8).map(x=>'<th style="'+TH+'">'+esc(x)+'</th>').join('')+'</tr>'
       +c.linhas.slice(0,5).map(l=>'<tr>'+cols.slice(0,8).map(x=>'<td style="'+TD+'">'+esc(l[x]==null?'':l[x])+'</td>').join('')+'</tr>').join('')
       +'</table></div>'
-      +'<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="btn btn-ghost" onclick="rkPendCancelar()">Cancelar</button><button class="btn btn-primary" onclick="rkPendSalvar()">Salvar snapshot</button></div>'
+      +'<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button class="btn btn-ghost" onclick="rkPendCancelar()">Cancelar</button><button class="btn btn-primary" onclick="rkPendSalvar()">💾 Salvar snapshot</button></div>'
       +'</div>';
   }
 
   if(!dias.length){
-    html+='<div class="empty-state"><div class="empty-icon"></div><div class="empty-title">Nenhum ranking importado</div>'
-      +'<div class="empty-sub">Rode o userscript na página do TEC, exporte o <strong>.json</strong> e importe aqui em <strong>Importar</strong>.</div></div>';
+    html+='<div class="empty-state"><div class="empty-icon">🏆</div><div class="empty-title">Nenhum ranking importado</div>'
+      +'<div class="empty-sub">Rode o userscript na página do TEC, exporte o <strong>.json</strong> e importe aqui em <strong>📥 Importar</strong>.</div></div>';
     el.innerHTML=html;return;
   }
 
@@ -7291,7 +7289,7 @@ async function renderRanking(){
     +'<div><label class="config-label">Meu nome no ranking do TEC</label><input class="config-input" value="'+esc(rkCfg.nome)+'" placeholder="para não me contar duas vezes" onchange="rkSet(\'nome\',this.value)" style="min-width:230px"></div>'
     +'<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;padding-bottom:10px"><input type="checkbox" '+(rkCfg.soBanca?'checked':'')+' onchange="rkSet(\'soBanca\',this.checked)"> só questões de banca</label>'
     +'<div><label class="config-label">% de acerto</label><select class="config-select" onchange="rkSet(\'critPct\',this.value)"><option value="nota"'+(rkCfg.critPct!=='clique'?' selected':'')+'>Igual à Atividade (nota)</option><option value="clique"'+(rkCfg.critPct==='clique'?' selected':'')+'>Alternativa clicada</option></select></div>'
-    +'<button class="btn btn-ghost btn-sm" onclick="rkApagarDia(\''+rkCfg.dia+'\')" style="margin-left:auto">apagar este dia</button>'
+    +'<button class="btn btn-ghost btn-sm" onclick="rkApagarDia(\''+rkCfg.dia+'\')" style="margin-left:auto">🗑 apagar este dia</button>'
     +'</div></div>';
 
   // ---- cartões ----
@@ -7318,11 +7316,11 @@ async function renderRanking(){
     [...mostrar].sort((a,b)=>a-b).forEach(i=>{
       if(ult>=0&&i>ult+1)linhasHtml+='<tr><td colspan="5" style="'+TD+';text-align:center;color:var(--muted)">⋮ '+(i-ult-1).toLocaleString('pt-BR')+' posições</td></tr>';
       const l=lista[i],meu=!!l.__eu;
-      const bg=meu?'background:rgba(91,142,248,.18);font-weight:600;':'';
-      linhasHtml+='<tr style="'+bg+'"><td style="'+TD+'">'+(i+1).toLocaleString('pt-BR')+'</td><td style="'+TD+'">'+(meu?'':'')+esc(l.nome)+'</td><td style="'+TD+'">'+rkFmt(l.resp,'resp')+'</td><td style="'+TD+'">'+rkFmt(l.pct,'pct')+'</td><td style="'+TD+';color:var(--muted)">'+(meu?'—':esc(l.pos==null?'—':l.pos))+'</td></tr>';
+      const bg=meu?'background:rgba(91,142,248,.18);font-weight:700;':'';
+      linhasHtml+='<tr style="'+bg+'"><td style="'+TD+'">'+(i+1).toLocaleString('pt-BR')+'</td><td style="'+TD+'">'+(meu?'🎯 ':'')+esc(l.nome)+'</td><td style="'+TD+'">'+rkFmt(l.resp,'resp')+'</td><td style="'+TD+'">'+rkFmt(l.pct,'pct')+'</td><td style="'+TD+';color:var(--muted)">'+(meu?'—':esc(l.pos==null?'—':l.pos))+'</td></tr>';
       ult=i;
     });
-    html+='<div class="card" style="padding:22px;margin-bottom:22px"><div class="chart-title">Ranking de '+esc(rkCfg.dia)+' · ordenado por '+rot[m]+'</div>'
+    html+='<div class="card" style="padding:22px;margin-bottom:22px"><div class="chart-title">🏆 Ranking de '+esc(rkCfg.dia)+' · ordenado por '+rot[m]+'</div>'
       +'<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><tr><th style="'+TH+'">#</th><th style="'+TH+'">Nome</th><th style="'+TH+'">Respondidas</th><th style="'+TH+'">% acerto</th><th style="'+TH+'">Pos. no TEC</th></tr>'+linhasHtml+'</table></div>'
       +'<div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.6">A posição das demais linhas é recalculada com você dentro da lista; a última coluna mostra a posição original do TEC.</div></div>';
   }
@@ -7333,12 +7331,12 @@ async function renderRanking(){
     const mm=(m==='pct'&&rkHist[d].linhas.some(l=>l.pct!==null))||!rkHist[d].linhas.some(l=>l.resp!==null)?'pct':'resp';
     return{d,e,p:rkPosicao(o,e,mm)};
   });
-  html+='<div class="card" style="padding:22px"><div class="chart-title">Evolução (cada dia refeito com os 7 dias que o antecedem)</div>'
+  html+='<div class="card" style="padding:22px"><div class="chart-title">📈 Evolução (cada dia refeito com os 7 dias que o antecedem)</div>'
     +'<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><tr><th style="'+TH+'">Ranking de</th><th style="'+TH+'">Resp. 7d</th><th style="'+TH+'">% acerto 7d</th><th style="'+TH+'">Posição estimada</th><th style="'+TH+'">Variação</th></tr>'
     +evo.map((x,i)=>{
       const ant=evo[i+1];let v='—',cor='var(--muted)';
       if(x.p&&ant&&ant.p){const dl=ant.p.pos-x.p.pos;v=dl>0?'▲ '+dl.toLocaleString('pt-BR'):dl<0?'▼ '+Math.abs(dl).toLocaleString('pt-BR'):'=';cor=dl>0?'var(--green)':dl<0?'var(--accent)':'var(--muted)';}
-      return '<tr><td style="'+TD+'">'+esc(x.d)+'</td><td style="'+TD+'">'+x.e.resp.toLocaleString('pt-BR')+'</td><td style="'+TD+'">'+rkFmt(x.e.pct,'pct')+'</td><td style="'+TD+'">'+(x.p?'#'+x.p.pos.toLocaleString('pt-BR')+' <span style="color:var(--muted)">de '+x.p.total.toLocaleString('pt-BR')+'</span>':'—')+'</td><td style="'+TD+';color:'+cor+';font-weight:600">'+v+'</td></tr>';
+      return '<tr><td style="'+TD+'">'+esc(x.d)+'</td><td style="'+TD+'">'+x.e.resp.toLocaleString('pt-BR')+'</td><td style="'+TD+'">'+rkFmt(x.e.pct,'pct')+'</td><td style="'+TD+'">'+(x.p?'#'+x.p.pos.toLocaleString('pt-BR')+' <span style="color:var(--muted)">de '+x.p.total.toLocaleString('pt-BR')+'</span>':'—')+'</td><td style="'+TD+';color:'+cor+';font-weight:700">'+v+'</td></tr>';
     }).join('')+'</table></div></div>';
 
   el.innerHTML=html;
@@ -7347,7 +7345,7 @@ async function renderRanking(){
 // ===== TEMA =====
 function aplicarLabelTema(){
   const dark=document.documentElement.getAttribute('data-theme')==='dark';
-  document.getElementById('theme-toggle-icon').innerHTML=ico(dark?'sol':'lua');
+  document.getElementById('theme-toggle-icon').textContent=dark?'☀️':'🌙';
   document.getElementById('theme-toggle-label').textContent=dark?'Modo claro':'Modo escuro';
 }
 function toggleTheme(){
@@ -7384,7 +7382,7 @@ aplicarLabelTema();
   });
   if(fonteRestaurada){
     save();
-    setTimeout(()=>notify(`${fonteRestaurada} questões de banca voltaram a contar na Meta (tinham perdido a marca de origem num backup)`,'ok'),2200);
+    setTimeout(()=>notify(`🔧 ${fonteRestaurada} questões de banca voltaram a contar na Meta (tinham perdido a marca de origem num backup)`,'ok'),2200);
   }
   // Conserta questões que ficaram com agendamento NaN pelo bug acima. O intervalo
   // anterior foi sobrescrito e não dá para recuperar, então a questão volta para a
@@ -7402,7 +7400,7 @@ aplicarLabelTema();
   });
   if(reparadas){
     save();
-    setTimeout(()=>notify(`${reparadas} questão(ões) tinham agendamento inválido e voltaram para a fila de hoje — responda de novo para reagendar`,'err'),1800);
+    setTimeout(()=>notify(`🔧 ${reparadas} questão(ões) tinham agendamento inválido e voltaram para a fila de hoje — responda de novo para reagendar`,'err'),1800);
   }
   const ancoradas=ancorarBancoExistente();
   if(ancoradas>0)save();
@@ -7424,7 +7422,7 @@ aplicarLabelTema();
     });
     if(mudou)save();
     const pend=questions.filter(q=>q.conflito).length;
-    if(pend)setTimeout(()=>notify(`${pend} questão(ões) com gabarito contrariado pelo professor — o aviso aparece no próprio cartão. Ou veja tudo em Banco → Conferir gabaritos.`,'err'),1400);
+    if(pend)setTimeout(()=>notify(`⚠️ ${pend} questão(ões) com gabarito contrariado pelo professor — o aviso aparece no próprio cartão. Ou veja tudo em Banco → 🔍 Conferir gabaritos.`,'err'),1400);
   }catch(e){console.error('[QuestIA] varredura de gabaritos:',e);}
   loadResumos();
   loadApiKey();carregarModelo();carregarPrefsGerador();updateSidebar();renderMateriaChips();updateMateriaDatalist();initStudy();
@@ -7436,15 +7434,15 @@ aplicarLabelTema();
       const r=unificarMaterias();
       localStorage.setItem('questia_materias_unificadas_v2','1');
       if(r.questoes||r.resumos||r.dias){
-        setTimeout(()=>notify(`Matérias duplicadas unificadas: ${r.questoes} questões, ${r.resumos} resumos, ${r.dias} dias de histórico.`,'ok'),900);
+        setTimeout(()=>notify(`✓ Matérias duplicadas unificadas: ${r.questoes} questões, ${r.resumos} resumos, ${r.dias} dias de histórico.`,'ok'),900);
       }
     }
   }catch(e){console.error('[QuestIA] unificação de matérias:',e);}
   snapshotSeguranca();
   // Corrige dias contados a menos por mesclagens antigas (que escolhiam o maior dia em vez de somar).
-  reconciliarHistComLog().then(n=>{if(n)setTimeout(()=>notify(`${n} dia(s) do histórico recontados a partir do registro de respostas`,'ok'),2600);}).catch(()=>{});
+  reconciliarHistComLog().then(n=>{if(n)setTimeout(()=>notify(`🔧 ${n} dia(s) do histórico recontados a partir do registro de respostas`,'ok'),2600);}).catch(()=>{});
   if(migrouAgora>0){
-    setTimeout(()=>notify(`${migrouAgora} questões migradas para o IndexedDB. A cópia antiga foi mantida como segurança — veja em Backup → Armazenamento.`,'ok'),400);
+    setTimeout(()=>notify(`✓ ${migrouAgora} questões migradas para o IndexedDB. A cópia antiga foi mantida como segurança — veja em Backup → Armazenamento.`,'ok'),400);
   }
 })();
 
@@ -7511,7 +7509,7 @@ function dpCard() {
   const inp = "background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;padding:6px 10px;font-family:'Outfit',sans-serif;font-size:12px;color:var(--ink);outline:none;cursor:pointer";
   const btn = "background:var(--surface2);border:1px solid var(--border);color:var(--ink2);border-radius:7px;padding:5px 10px;font-size:11px;font-weight:600;cursor:pointer;font-family:'Outfit',sans-serif";
   c.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
-    <div class="chart-title" style="margin:0">Desempenho no período por disciplina</div>
+    <div class="chart-title" style="margin:0">🎯 Desempenho no período por disciplina</div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
       <input type="date" id="dp-de" style="${inp}" onchange="renderDesempenhoPeriodo()">
       <span style="color:var(--muted);font-size:12px">até</span>
@@ -7543,7 +7541,7 @@ function dpBarra(ac, er) {
 function dpTexto(ac, er) {
   const t = ac + er; if (!t) return '';
   const pa = Math.round(ac / t * 100);
-  return `<span style="color:var(--green);font-weight:600">${pa}%</span> <span style="color:var(--muted)">(${ac})</span> <span style="color:var(--accent);font-weight:600">${100 - pa}%</span> <span style="color:var(--muted)">(${er})</span>`;
+  return `<span style="color:var(--green);font-weight:700">${pa}%</span> <span style="color:var(--muted)">(${ac})</span> <span style="color:var(--accent);font-weight:700">${100 - pa}%</span> <span style="color:var(--muted)">(${er})</span>`;
 }
 function dpOrdenar(arr) {
   const pct = o => (o.ac + o.er) ? o.ac / (o.ac + o.er) : 0;
@@ -7680,11 +7678,11 @@ function renderFormasCobranca(){
     return `<div style="padding:7px 0;border-top:1px dashed var(--border)"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px"><span style="color:var(--ink2);flex:1;min-width:160px">${esc(m)}</span><span style="white-space:nowrap;color:var(--muted)">${o.vistas} de ${o.tot} formas vistas · ${o.dom} dominadas</span></div><div style="display:flex;height:9px;border-radius:5px;overflow:hidden;background:var(--surface2);margin-top:5px"><div style="width:${pv}%;background:var(--accent2)"></div></div></div>`;}).join('');
   const lista=fracas.slice(0,25).map(x=>`<div style="padding:7px 0;border-top:1px dashed var(--border)"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px"><span style="color:var(--ink);flex:1;min-width:180px">${esc(x.inf.nome)}<br><span style="color:var(--muted);font-size:11px">${esc(x.inf.materia)} › ${esc(x.inf.subtema)}</span></span><span style="white-space:nowrap">${dpTexto(x.e.ac,x.e.er)}</span></div>${dpBarra(x.e.ac,x.e.er)}</div>`).join('');
   c.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:12px">
-    <div class="chart-title" style="margin:0">Formas de cobrança (caixinhas)</div>
+    <div class="chart-title" style="margin:0">🧩 Formas de cobrança (caixinhas)</div>
     <select style="${sel}" onchange="fcFiltro=this.value;renderFormasCobranca()"><option value="">Todas as disciplinas com caixinhas</option>${mats.map(m=>`<option value="${esc(m)}" ${m===fcFiltro?'selected':''}>${esc(m)}</option>`).join('')}</select></div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Cobertura: quantas formas de cobrança você já viu. "Dominada" = 2 acertos em questões diferentes da mesma forma, sem erro em aberto.</div>
     ${cob}
-    <div style="font-size:11px;font-weight:600;color:var(--muted);margin:18px 0 6px">Formas que mais te derrubam (mín. 2 respostas)</div>
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:18px 0 6px">Formas que mais te derrubam (mín. 2 respostas)</div>
     ${lista||'<div style="color:var(--muted);font-size:13px">Ainda sem respostas suficientes nas caixinhas.</div>'}`;
 }
 
@@ -7718,7 +7716,7 @@ function deBarras(linhas,minN){
     return `<div title="${esc(l.rot)}: ${l.ac} acertos em ${l.n} respostas${fraco?' (poucas respostas, leitura fraca)':''}" style="display:grid;grid-template-columns:minmax(96px,150px) 1fr 92px;gap:10px;align-items:center;margin:5px 0;opacity:${fraco?.45:1}">
       <span style="font-size:12px;color:var(--ink2)">${esc(l.rot)}</span>
       <div style="height:10px;background:var(--surface2);border-radius:5px;overflow:hidden"><div style="height:100%;width:${pct===null?0:pct}%;background:var(--accent2);border-radius:0 4px 4px 0"></div></div>
-      <span style="font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink);text-align:right">${pct===null?'—':Math.round(pct)+'%'} <span style="color:var(--muted)">· ${l.n}</span></span>
+      <span style="font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--ink);text-align:right">${pct===null?'—':Math.round(pct)+'%'} <span style="color:var(--muted)">· ${l.n}</span></span>
     </div>`;}).join('');
 }
 // Frase automática: só quando duas faixas com respostas suficientes diferem 10+ pontos.
@@ -7727,7 +7725,7 @@ function deLeitura(linhas,minN,textoFn){
   const pc=l=>l.ac/l.n*100;
   const melhor=v.reduce((m,l)=>pc(l)>pc(m)?l:m),pior=v.reduce((m,l)=>pc(l)<pc(m)?l:m);
   if(pc(melhor)-pc(pior)<10)return `<div class="dash-cap" style="margin-top:6px">Sem diferença relevante entre as faixas (menos de 10 pontos).</div>`;
-  return `<div style="font-size:12.5px;color:var(--ink2);margin-top:8px;line-height:1.6">${textoFn(melhor,pior,Math.round(pc(melhor)),Math.round(pc(pior)))}</div>`;
+  return `<div style="font-size:12.5px;color:var(--ink2);margin-top:8px;line-height:1.6">💡 ${textoFn(melhor,pior,Math.round(pc(melhor)),Math.round(pc(pior)))}</div>`;
 }
 async function renderDiagnosticoErros(){
   const c=deCard();if(!c)return;
@@ -7736,12 +7734,12 @@ async function renderDiagnosticoErros(){
   const L=todos.filter(r=>r.ts>=desde);
   const btn=(n,t)=>`<button class="btn ${deDias===n?'btn-primary':'btn-ghost'} btn-sm" onclick="dePeriodo(${n})">${t}</button>`;
   let html=`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px">
-    <div class="chart-title" style="margin:0">Diagnóstico dos erros</div>
+    <div class="chart-title" style="margin:0">🔎 Diagnóstico dos erros</div>
     <div style="display:flex;gap:4px">${btn(7,'7 dias')}${btn(30,'30 dias')}${btn(90,'90 dias')}${btn(0,'Tudo')}</div></div>
     <div style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:16px">Lê cada resposta que você deu (com hora e tempo gasto) para mostrar <strong>onde</strong> e <strong>por que</strong> os erros acontecem. Acerto = alternativa clicada certa.</div>`;
   if(L.length<20){c.innerHTML=html+`<div class="dash-vazio">Poucas respostas no período (${L.length}). Escolha um período maior ou estude mais um pouco.</div>`;return;}
   const ok=dpAcertou, MIN=20;
-  const sec=(t,sub)=>`<div style="font-size:13px;font-weight:600;color:var(--ink);margin:22px 0 4px">${t}</div><div class="dash-cap" style="margin:0 0 8px">${sub}</div>`;
+  const sec=(t,sub)=>`<div style="font-size:13px;font-weight:700;color:var(--ink);margin:22px 0 4px">${t}</div><div class="dash-cap" style="margin:0 0 8px">${sub}</div>`;
 
   // --- 1) Erros que a revisão não corrige: cada erro seguido de nova resposta à mesma questão.
   const porQ=new Map();todos.forEach(r=>{if(!porQ.has(r.qid))porQ.set(r.qid,[]);porQ.get(r.qid).push(r);});
@@ -7761,17 +7759,17 @@ async function renderDiagnosticoErros(){
   html+=sec('1. Erros que a revisão não está corrigindo',`Depois de errar, quando a questão voltou você acertou em <strong>${totCasos?Math.round(totCorr/totCasos*100):0}%</strong> das vezes (${totCorr} de ${totCasos}). Abaixo, assuntos com 3+ casos em que errou de novo na maioria: rever a mesma questão não está resolvendo — vale voltar à teoria.`);
   html+=ruins.length?ruins.map(o=>{const arg=s=>esc(s).replace(/'/g,'&#39;');return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--border);flex-wrap:wrap">
       <div style="flex:1;min-width:200px"><div style="font-size:13px;font-weight:600">${esc(o.subtema)}</div><div style="font-size:11px;color:var(--muted)">${esc(o.materia)}</div></div>
-      <span style="font-size:12px;font-variant-numeric:tabular-nums;color:var(--accent)" title="De ${o.casos} erros revistos, corrigiu ${o.corrigiu}">corrigiu ${o.corrigiu}/${o.casos}</span>
+      <span style="font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--accent)" title="De ${o.casos} erros revistos, corrigiu ${o.corrigiu}">corrigiu ${o.corrigiu}/${o.casos}</span>
       <button class="btn btn-outline btn-sm" onclick="estudarSubtema('${arg(o.materia)}','${arg(o.subtema)}')">Estudar</button></div>`;}).join('')
-    :'<div class="dash-vazio" style="padding:10px">Nenhum assunto com erro persistente no período. </div>';
+    :'<div class="dash-vazio" style="padding:10px">Nenhum assunto com erro persistente no período. 👏</div>';
 
   // --- 2) Questões que você erra toda vez
   teimosas.sort((a,b)=>b.erros-a.erros);
-  html+=sec('2. Questões que você erra de novo',`${teimosas.length} questão(ões) com 2+ erros no período e que continuam erradas na última tentativa. Abra no Banco (filtro Leeches mostra as de muitos erros) e escreva um comentário sobre a pegadinha.`);
+  html+=sec('2. Questões que você erra de novo',`${teimosas.length} questão(ões) com 2+ erros no período e que continuam erradas na última tentativa. Abra no Banco (filtro 🔥 Leeches mostra as de muitos erros) e escreva um 🗒️ comentário sobre a pegadinha.`);
   if(teimosas.length){
     const porId=new Map(questions.map(q=>[q.id,q]));
     html+=teimosas.slice(0,6).map(t=>{const q=porId.get(t.qid);const txt=q?semMarcadorImg(q.questao||'').replace(/[*#>]/g,'').replace(/\s+/g,' ').slice(0,110):'(questão não está mais no banco)';
-      return `<div style="padding:6px 0;border-top:1px solid var(--border);font-size:12px"><span style="color:var(--accent);font-weight:600">${t.erros}× errada</span> <span style="color:var(--muted)">· ${esc(t.subtema||t.materia||'')}</span><div style="color:var(--ink2)">${esc(txt)}…</div></div>`;}).join('');
+      return `<div style="padding:6px 0;border-top:1px solid var(--border);font-size:12px"><span style="color:var(--accent);font-weight:700">${t.erros}× errada</span> <span style="color:var(--muted)">· ${esc(t.subtema||t.materia||'')}</span><div style="color:var(--ink2)">${esc(txt)}…</div></div>`;}).join('');
   }
 
   // --- 3) Tempo gasto
@@ -7781,7 +7779,7 @@ async function renderDiagnosticoErros(){
   html+=sec('3. Acerto pelo tempo gasto na questão','Muito erro rápido sugere pressa (leitura incompleta); muito erro demorado sugere dúvida de conteúdo.');
   html+=comMs.length?deBarras(faixasT,MIN)+deLeitura(faixasT,MIN,(m,p,pm,pp)=>p===faixasT[0]
       ?`Você acerta <strong>${pp}%</strong> quando responde em ${p.rot}, contra ${pm}% em ${m.rot}. Parece <strong>pressa</strong>: vale ler o enunciado até o fim antes de marcar.`
-      :`Seu pior desempenho é em ${p.rot} (<strong>${pp}%</strong>), contra ${pm}% em ${m.rot}. Questão demorada costuma ser dúvida de conteúdo — anote o ponto que travou.`)
+      :`Seu pior desempenho é em ${p.rot} (<strong>${pp}%</strong>), contra ${pm}% em ${m.rot}. Questão demorada costuma ser dúvida de conteúdo — anote 🗒️ o ponto que travou.`)
     :'<div class="dash-vazio" style="padding:10px">Sem tempo registrado nas respostas do período.</div>';
 
   // --- 4) Posição da resposta no dia (cansaço)
@@ -7807,7 +7805,7 @@ async function renderDiagnosticoErros(){
   html+=sec('6. Questão inédita x revisão','Na revisão o acerto deveria ser bem maior. Se não for, a revisão está vindo tarde demais ou a correção não fixou.');
   html+=deBarras(faixasR,MIN)+deLeitura(faixasR,MIN,(m,p,pm,pp)=>m.rot==='revisão'
       ?`Revisão em ${pm}% contra ${pp}% na 1ª vez: a revisão está funcionando.`
-      :`Você acerta <strong>menos na revisão</strong> (${pp}%) do que na 1ª vez (${pm}%). Ao errar, leia o comentário com calma e use para registrar a pegadinha.`);
+      :`Você acerta <strong>menos na revisão</strong> (${pp}%) do que na 1ª vez (${pm}%). Ao errar, leia o comentário com calma e use 🗒️ para registrar a pegadinha.`);
   html+=`<div class="dash-cap" style="margin-top:14px">Faixas com menos de ${MIN} respostas aparecem apagadas e não entram nas conclusões. Passe o mouse numa barra para ver os números.</div>`;
   c.innerHTML=html;
 }

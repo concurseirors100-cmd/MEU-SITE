@@ -172,7 +172,7 @@ async function lsSalvarTextos(){
     if(typeof idbOk!=='undefined'&&idbOk)await idbGravar(ST_META,lsTextos,'leiseca_textos');
     else localStorage.setItem('questia_leiseca_textos',JSON.stringify(lsTextos));
     return true;
-  }catch(e){notify('Falha ao salvar o texto da lei: '+(e&&e.message||e),'err');return false;}
+  }catch(e){notify('❌ Falha ao salvar o texto da lei: '+(e&&e.message||e),'err');return false;}
 }
 async function lsCarregarIndice(){
   if(lsIndice)return lsIndice;
@@ -200,7 +200,7 @@ function lsLeisDoGrupo(g){
   return[g.lei];
 }
 function lsMarcas(){try{const v=JSON.parse(localStorage.getItem(LS_MARCAS_KEY)||'{}');return v&&typeof v==='object'?v:{};}catch(e){return{};}}
-function lsSalvarMarcas(m){try{localStorage.setItem(LS_MARCAS_KEY,JSON.stringify(m));}catch(e){notify('Não consegui salvar a marcação','err');}}
+function lsSalvarMarcas(m){try{localStorage.setItem(LS_MARCAS_KEY,JSON.stringify(m));}catch(e){notify('❌ Não consegui salvar a marcação','err');}}
 
 // ---------- separar a lei em artigos ----------
 // Entrada: texto corrido da página da lei. Saída: {arts:{'138':'Art. 138. ...'},ordem:[...]}.
@@ -312,7 +312,7 @@ async function lsImportarTexto(){
   await lsCarregarTextos();
   lsTextos[k]={em:today(),arts:r.arts,ordem:r.ordem};
   if(r.adct&&r.adct.ordem.length)lsTextos['ADCT']={em:today(),arts:r.adct.arts,ordem:r.adct.ordem};
-  if(await lsSalvarTextos()){notify(`${k}: ${r.ordem.length} artigos gravados`,'ok');if(ta)ta.value='';renderLeiSeca();}
+  if(await lsSalvarTextos()){notify(`📖 ${k}: ${r.ordem.length} artigos gravados`,'ok');if(ta)ta.value='';renderLeiSeca();}
 }
 function lsImportarArquivo(event){
   const input=event.target,file=input.files&&input.files[0];if(!file)return;
@@ -462,14 +462,14 @@ function lsHtmlErros(g){
   let h='';
   if(g.frags.length){
     h+=`<div class="ls-sec">Regras que você errou na Lupa</div>`+g.frags.slice().sort((a,b)=>(b.erros||0)-(a.erros||0)).map(f=>
-      `<div class="ls-regra"><span class="ls-disp">${esc(f.dispositivo)}</span> <span class="ls-n">${f.erros}✗${f.acertos?' '+f.acertos+'✓':''}</span><div>${esc(f.explicacao||f.enunciado||'')}</div></div>`).join('');
+      `<div class="ls-regra"><span class="ls-disp">📍 ${esc(f.dispositivo)}</span> <span class="ls-n">${f.erros}✗${f.acertos?' '+f.acertos+'✓':''}</span><div>${esc(f.explicacao||f.enunciado||'')}</div></div>`).join('');
   }
   if(g.qs.length){
     h+=`<div class="ls-sec">Questões (${g.qs.length})</div>`+g.qs.slice().sort((a,b)=>(b.erros-a.erros)||(b.ult-a.ult)).map(x=>{
       const q=x.q,gi=(typeof indiceGabarito==='function')?indiceGabarito(q):(q.gabarito??0);
       const gab=(q.alternativas||[])[gi];
       const info=[x.erros?`errou ${x.erros}x`:'',x.dif?`Difícil ${x.dif}x`:'',x.ult?'último '+lsFmtData(x.ult):''].filter(Boolean).join(' · ');
-      return `<details class="ls-q"><summary><span class="ls-qmeta">${esc([q.banca,q.subtema].filter(Boolean).join(' · ')||'questão')}</span> <span class="ls-n">${esc(info)}</span>${(typeof ehLeech==='function'&&ehLeech(q))?' <span class="ls-b ls-b-leech">leech</span>':''}</summary>
+      return `<details class="ls-q"><summary><span class="ls-qmeta">${esc([q.banca,q.subtema].filter(Boolean).join(' · ')||'questão')}</span> <span class="ls-n">${esc(info)}</span>${(typeof ehLeech==='function'&&ehLeech(q))?' <span class="ls-b ls-b-leech">🔥 leech</span>':''}</summary>
         <div class="ls-qcorpo" data-qid="${esc(String(q.id))}"></div></details>`;
     }).join('');
   }
@@ -516,20 +516,20 @@ function lsCorpoGrupo(g){
   h+=lsHtmlErros(g);
   const kk=esc(g.k).replace(/'/g,'&#39;');
   h+=`<div class="ls-acoes">
-    <button class="btn btn-primary btn-sm" data-k="${kk}" onclick="lsMarcar(this.dataset.k,'li')">Li</button>
-    <button class="btn btn-outline btn-sm" data-k="${kk}" onclick="lsMarcar(this.dataset.k,'ne')">${g.ne?'Tirar o “não entendi”':'Não entendi'}</button>
+    <button class="btn btn-primary btn-sm" data-k="${kk}" onclick="lsMarcar(this.dataset.k,'li')">✓ Li</button>
+    <button class="btn btn-outline btn-sm" data-k="${kk}" onclick="lsMarcar(this.dataset.k,'ne')">${g.ne?'Tirar o “não entendi”':'❓ Não entendi'}</button>
     ${g.li?`<button class="btn btn-ghost btn-sm" data-k="${kk}" onclick="lsMarcar(this.dataset.k,'limpar')">desmarcar leitura</button>`:''}
   </div>`;
   return h;
 }
 function lsSelos(g){
   const s=[];
-  if(g.leech)s.push('<span class="ls-b ls-b-leech">leech</span>');
-  if(g.fragil)s.push('<span class="ls-b ls-b-fragil">regra frágil</span>');
+  if(g.leech)s.push('<span class="ls-b ls-b-leech">🔥 leech</span>');
+  if(g.fragil)s.push('<span class="ls-b ls-b-fragil">⚠️ regra frágil</span>');
   if(g.fraco)s.push(`<span class="ls-b ls-b-fragil" title="Acerto no assunto, pelos contadores das questões">assunto fraco · ${g.fraco.pct}% em ${g.fraco.resp}</span>`);
-  if(g.ne)s.push('<span class="ls-b ls-b-ne">não entendi</span>');
+  if(g.ne)s.push('<span class="ls-b ls-b-ne">❓ não entendi</span>');
   if(g.erroNovo)s.push('<span class="ls-b ls-b-novo">erro depois da leitura</span>');
-  else if(g.li)s.push(`<span class="ls-b ls-b-li">lido ${lsFmtData(g.li)}</span>`);
+  else if(g.li)s.push(`<span class="ls-b ls-b-li">✓ lido ${lsFmtData(g.li)}</span>`);
   return s.join(' ');
 }
 function lsResumoGrupo(g){
@@ -568,7 +568,7 @@ function lsMarcar(k,acao){
     det.classList.toggle('ls-lido',!g.pend);
   });
   lsAtualizarContadores();
-  if(acao==='li')notify('Marcado como lido','ok');
+  if(acao==='li')notify('✓ Marcado como lido','ok');
 }
 function lsAtualizarContadores(){
   const el=document.getElementById('ls-cont');if(!el)return;
@@ -624,7 +624,7 @@ function lsHtmlTextosView(){
   const usadas=new Map();lsGrupos.forEach(g=>{if(g.tipo==='art')usadas.set(g.lei,(usadas.get(g.lei)||0)+1);});
   const chaves=[...new Set([...LS_LEIS.map(l=>l.k),...Object.keys(lsIndice||{}),...Object.keys(lsTextos),...usadas.keys()])];
   return `<div class="card lupa-card">
-      <div class="lupa-h">Leis</div>
+      <div class="lupa-h">📚 Leis</div>
       <table class="lupa-tab"><thead><tr><th>Lei</th><th>Artigos com erro</th><th>Texto</th><th></th></tr></thead><tbody>
       ${chaves.map(k=>{const i=lsLeiInfo(k),t=lsTextos[k],e=lsIndice&&lsIndice[k];const kk=esc(k).replace(/'/g,'&#39;');
         const st=t?`<span class="ls-b ls-b-li">colado por você · ${t.ordem.length} artigos · ${esc(t.em||'')}</span>`:e?`<span class="ls-b ls-b-li">vem com o site · ${e.n} artigos · Planalto em ${esc(e.em||'')}</span>`:'<span style="color:var(--muted)">sem texto</span>';
@@ -633,12 +633,12 @@ function lsHtmlTextosView(){
       <div class="lupa-sub">Os textos que vêm com o site são uma cópia do Planalto na data indicada. Lei alterada depois disso precisa ser atualizada (ou cole o texto novo abaixo).</div>
     </div>
     <div class="card lupa-card" style="margin-top:14px">
-      <div class="lupa-h">Colar o texto de outra lei</div>
+      <div class="lupa-h">📥 Colar o texto de outra lei</div>
       <div class="lupa-sub" style="margin-top:0">Para leis que não vêm com o site (as locais, quando sair o edital): abra a lei, selecione tudo (Ctrl+A), copie e cole aqui. O site separa por artigo e mostra a contagem antes de gravar. Atenção: no texto colado, a redação antiga (riscada na página) vem junto com a nova; prefira a versão compilada da lei.</div>
       <div class="ls-filtros" style="margin-top:10px">
         <select class="config-select" id="ls-imp-lei" onchange="lsTrocaLeiImp()" style="min-width:220px"><option value="">De qual lei é o texto?</option>${LS_LEIS.map(l=>`<option value="${esc(l.k)}">${esc(l.nome)}</option>`).join('')}<option value="__outra">Outra lei…</option></select>
         <input class="config-input" id="ls-imp-outra" placeholder="Nome curto, ex.: LC 116/2003" style="display:none;width:220px">
-        <label class="btn btn-outline btn-sm" style="cursor:pointer">Abrir arquivo .txt<input type="file" accept=".txt,text/plain" style="display:none" onchange="lsImportarArquivo(event)"></label>
+        <label class="btn btn-outline btn-sm" style="cursor:pointer">📄 Abrir arquivo .txt<input type="file" accept=".txt,text/plain" style="display:none" onchange="lsImportarArquivo(event)"></label>
       </div>
       <textarea id="ls-imp-txt" class="ls-ta" placeholder="Cole aqui o texto da lei inteira…" oninput="lsAoColar()"></textarea>
       <button class="btn btn-primary" onclick="lsImportarTexto()">Importar texto</button>
@@ -671,9 +671,9 @@ document.addEventListener('toggle',e=>{const t=e.target;if(t&&t.classList&&t.cla
 .ls-card>summary::-webkit-details-marker{display:none}
 .ls-card[open]>summary{border-bottom:1px solid var(--border)}
 .ls-card.ls-lido>summary .ls-tit{color:var(--muted);font-weight:600}
-.ls-tit{font-weight:600;font-size:14px;color:var(--ink)}
+.ls-tit{font-weight:700;font-size:14px;color:var(--ink)}
 .ls-mat,.ls-n{font-size:12px;color:var(--muted)}
-.ls-fonte{font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.ls-fonte{font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px}
 .ls-outra{margin-bottom:12px}.ls-outra>summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--accent2);margin-bottom:6px}
 .ls-corpo{padding:14px}
 .ls-artigo{font-family:Georgia,'Times New Roman',serif;font-size:15.5px;line-height:1.65;color:var(--ink);background:var(--surface2);border-radius:8px;padding:14px 16px;margin-bottom:12px}
@@ -681,9 +681,9 @@ document.addEventListener('toggle',e=>{const t=e.target;if(t&&t.classList&&t.cla
 .ls-dest{background:var(--yellow-light);border-left:3px solid var(--yellow);padding:4px 8px;border-radius:4px}
 .ls-aviso{font-size:12.5px;color:var(--ink2);background:var(--yellow-light);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px}
 .ls-aviso a,.lupa-tab a{color:var(--accent2);font-weight:600}
-.ls-sec{font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--muted);margin:14px 0 6px}
+.ls-sec{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:14px 0 6px}
 .ls-regra{font-size:13px;line-height:1.5;padding:8px 0;border-bottom:1px solid var(--border)}
-.ls-disp{font-weight:600;font-size:12px;color:var(--indigo-text)}
+.ls-disp{font-weight:700;font-size:12px;color:var(--indigo-text)}
 .ls-q{border-bottom:1px solid var(--border)}
 .ls-q>summary{cursor:pointer;padding:8px 0;font-size:13px}
 .ls-qmeta{font-weight:600;color:var(--ink2)}
@@ -693,7 +693,7 @@ document.addEventListener('toggle',e=>{const t=e.target;if(t&&t.classList&&t.cla
 .ls-alt.ls-certa{background:var(--green-light);font-weight:600}
 .ls-coment{font-size:13px;line-height:1.6;color:var(--ink2)}
 .ls-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-.ls-b{display:inline-block;font-size:11px;font-weight:600;border-radius:6px;padding:1px 7px;border:1px solid var(--border)}
+.ls-b{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 7px;border:1px solid var(--border)}
 .ls-b-leech,.ls-b-novo{background:var(--red-light);color:var(--red-text);border-color:var(--red-border)}
 .ls-b-fragil,.ls-b-ne{background:var(--yellow-light);color:var(--yellow-text,var(--yellow))}
 .ls-b-li{background:var(--green-light);color:var(--green)}

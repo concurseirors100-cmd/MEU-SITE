@@ -13,13 +13,13 @@ const css=`
 .lsa-status{flex:1 0 100%;order:9;min-height:15px;line-height:15px;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lsa-mark{border-radius:2px;cursor:pointer}
 .lsa-mark[data-kind="underline"]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px;background:transparent}
-.lsa-mark[data-kind="note"]{border-bottom:2px dotted var(--accent2);background:var(--surface2)}
+.lsa-mark[data-kind="note"]{border-bottom:2px dotted var(--accent2);background:rgba(99,102,241,.08)}
 .lsa-mark[data-color="yellow"]{background:#fff1a8}.lsa-mark[data-color="green"]{background:#c9f2d0}
 .lsa-mark[data-color="blue"]{background:#cce5ff}.lsa-mark[data-color="pink"]{background:#ffd6e7}.lsa-mark[data-color="purple"]{background:#e7d7ff}
 .lsa-help{font-size:11px;color:var(--muted);margin:0 0 8px}
 .lsa-note-visible{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin:0 3px;border:1px solid #b9a4e8;border-radius:50%;background:#f1ebff;color:#60449a;font:13px system-ui;vertical-align:middle;cursor:pointer}
 .lsa-note-box{position:absolute;z-index:20;box-sizing:border-box;min-width:170px;min-height:90px;width:260px;height:145px;resize:both;overflow:auto;border:1px solid #b9a4e8;border-radius:7px;background:#fff9df;color:#302b20;box-shadow:0 3px 12px #0002;font:13px/1.45 system-ui}
-.lsa-note-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;background:#f3e6b8;color:#49376e;font-size:11px;font-weight:600;cursor:move;user-select:none;touch-action:none}
+.lsa-note-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;background:#f3e6b8;color:#49376e;font-size:11px;font-weight:700;cursor:move;user-select:none;touch-action:none}
 .lsa-note-head button{border:0;background:transparent;color:#49376e;cursor:pointer;font-size:15px}
 .lsa-note-body{min-height:45px;padding:8px;outline:none;white-space:pre-wrap;overflow-wrap:anywhere}
 .lsa-note-box.lsa-saving{opacity:.72}.lsa-note-box.lsa-error{border-color:#c33}
@@ -34,7 +34,7 @@ const css=`
 .lsa-tw-bar.lsa-on{display:flex}
 .lsa-tw-bar>*{display:flex;align-items:center;justify-content:center;min-width:34px;padding:0 8px;border:0;border-right:1px solid #dbe4fd;background:transparent;color:inherit;font:inherit;cursor:pointer}
 .lsa-tw-bar>*:last-child{border-right:0}
-.lsa-tw-bar .lsa-tw-move{cursor:grab;touch-action:none;font-weight:600;gap:5px;background:#eef3ff;border-radius:6px 0 0 6px}
+.lsa-tw-bar .lsa-tw-move{cursor:grab;touch-action:none;font-weight:700;gap:5px;background:#eef3ff;border-radius:6px 0 0 6px}
 .lsa-tw-bar .lsa-tw-move:active{cursor:grabbing}
 .lsa-tw-bar .lsa-tw-del{color:#a22}
 .lsa-tw-bar .lsa-tw-tam{min-width:30px;color:#667;cursor:default;font-size:12px}
@@ -69,7 +69,7 @@ async function request(method,data,url){
  if(!r.ok){const e=new Error(j.error||'Erro ao sincronizar.');e.status=r.status;throw e;}
  return j;
 }
-function falhaMsg(e,padrao){return e&&e.status===401?'Sem sincronização: informe a senha do servidor no painel do topo':padrao;}
+function falhaMsg(e,padrao){return e&&e.status===401?'Sem sincronização: informe a senha do servidor no painel 🔑 do topo':padrao;}
 function stack(el){if(!undoStack.has(el))undoStack.set(el,[]);if(!redoStack.has(el))redoStack.set(el,[]);}
 function record(el,a){stack(el);undoStack.get(el).push(a);if(undoStack.get(el).length>100)undoStack.get(el).shift();redoStack.get(el).length=0;}
 function findAnnotation(el,id){return el.querySelector('[data-annotation="'+CSS.escape(id)+'"]');}
@@ -78,7 +78,7 @@ function showNote(mark,a){
  if(!a.note)return;const article=mark.closest('.ls-artigo');if(!article)return;
  if(getComputedStyle(article).position==='static')article.style.position='relative';
  if(findNote(article,a.id))return;
- const pin=document.createElement('button');pin.type='button';pin.className='lsa-note-visible';pin.dataset.noteFor=a.id;pin.innerHTML=ico('balao');pin.title='Localizar comentário';mark.after(pin);
+ const pin=document.createElement('button');pin.type='button';pin.className='lsa-note-visible';pin.dataset.noteFor=a.id;pin.textContent='💬';pin.title='Localizar comentário';mark.after(pin);
  const box=document.createElement('div');box.className='lsa-note-box';box.dataset.noteBox=a.id;
  box.style.left=(Number.isFinite(Number(a.x))?a.x:24)+'px';box.style.top=(Number.isFinite(Number(a.y))?a.y:70)+'px';
  box.style.width=Math.max(170,Math.min(700,Number(a.width)||260))+'px';box.style.height=Math.max(90,Math.min(700,Number(a.height)||145))+'px';
@@ -215,7 +215,7 @@ function twCursorDaCaixa(box){const fs=twFonte(box);return{x:box.offsetLeft+TW_B
 function twBarra(article){
  let bar=twBar.get(article);if(bar)return bar;
  bar=document.createElement('div');bar.className='lsa-tw-bar';bar.setAttribute('contenteditable','false');
- bar.innerHTML='<span class="lsa-tw-move" title="Arraste para mover">⠿ Mover</span><button type="button" data-tw="menos" title="Diminuir letra">A−</button><span class="lsa-tw-tam"></span><button type="button" data-tw="mais" title="Aumentar letra">A+</button><button type="button" data-tw="apagar" class="lsa-tw-del" title="Apagar este texto" aria-label="Apagar">'+ico('lixo')+'</button>';
+ bar.innerHTML='<span class="lsa-tw-move" title="Arraste para mover">⠿ Mover</span><button type="button" data-tw="menos" title="Diminuir letra">A−</button><span class="lsa-tw-tam"></span><button type="button" data-tw="mais" title="Aumentar letra">A+</button><button type="button" data-tw="apagar" class="lsa-tw-del" title="Apagar este texto">🗑</button>';
  article.append(bar);twBar.set(article,bar);
  bar.addEventListener('pointerdown',e=>{if(!e.target.closest('.lsa-tw-move'))e.preventDefault();}); // não tira o foco do texto
  bar.addEventListener('click',e=>{
@@ -377,9 +377,9 @@ function toolbar(article){
  article.dataset.lsaDoc=docKey(article);stack(article);
  article.style.setProperty('position','relative','important');
  const bar=document.createElement('div');bar.className='lsa-tools';
- bar.innerHTML='<strong>Anotações</strong><span>Grifar:</span>'+
+ bar.innerHTML='<strong>✍️ Anotações</strong><span>Grifar:</span>'+
  Object.entries(COLORS).map(([k,v])=>'<button class="lsa-color" data-color="'+k+'" title="Grifar ('+k+')" style="background:'+v+'"></button>').join('')+
- '<button data-action="underline">Sublinhar</button><button data-action="note">Comentário</button><button data-action="typewriter">T Caixa de texto</button><button data-action="undo">Desfazer</button><button data-action="redo">Refazer</button><span class="lsa-status">Carregando…</span>';
+ '<button data-action="underline">Sublinhar</button><button data-action="note">💬 Comentário</button><button data-action="typewriter">T Caixa de texto</button><button data-action="undo">↶ Desfazer</button><button data-action="redo">↷ Refazer</button><span class="lsa-status">Carregando…</span>';
  article.prepend(bar);
  const help=document.createElement('div');help.className='lsa-help';help.textContent='Grifar e sublinhar: escolha a ferramenta e selecione o trecho (ela fica ativa até você clicar de novo). Caixa de texto: clique em “T Caixa de texto” e depois no ponto onde quer escrever; para mover, toque no texto e arraste por “⠿ Mover”.';bar.after(help);
  function setTool(tool){
