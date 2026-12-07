@@ -1,0 +1,40 @@
+diff --git a/js/app.js b/js/app.js
+index d230b9f..49d18e8 100644
+--- a/js/app.js
++++ b/js/app.js
+@@ -699,8 +699,12 @@ function extrairTabelasComoHtml(texto){
+   // remontada a partir de linhas soltas (reconstruirTabelaEmLinhasSoltas) pode
+   // chegar com marcação de negrito, e essa etapa roda ANTES da que faz isso no
+   // resto do texto, então sem isto os asteriscos apareceriam crus dentro da célula.
++  // Também ***negrito itálico*** e *itálico*: sem isto o "***6.000***" virava
++  // "*<b>6.000</b>*" e o "*(=) Resultado…*" saía com os asteriscos crus (#790545).
+   const escCel=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+-    .replace(/\*\*([^*]{1,200}?)\*\*/g,'<strong>$1</strong>');
++    .replace(/\*\*\*([^*]{1,200}?)\*\*\*/g,'<strong><em>$1</em></strong>')
++    .replace(/\*\*([^*]{1,200}?)\*\*/g,'<strong>$1</strong>')
++    .replace(/(^|[^*])\*([^*]{1,200}?)\*(?!\*)/g,'$1<em>$2</em>');
+   function fecharBufer(){
+     if(bufer.length>=2){
+       // O marcador de lista do markdown ("- ") abre cada linha da tabela nos arquivos
+@@ -741,10 +745,20 @@ function extrairTabelasComoHtml(texto){
+     return t.length>0&&t.length<=60&&!/[.;:]$/.test(t)&&!/\|/.test(t)
+       &&!/\u0003/.test(t)                 // marcador de outra tabela já montada
+       &&/[A-Za-zÀ-ÿ0-9]/.test(t);};        // "----+----" (separador) não é rótulo
++  // Rótulo com o valor caído na linha de baixo ("(=) Resultado líquido" / "**9.100**"):
++  // dentro de um quadro, os dois viram uma linha "rótulo | valor". Antes o quadro
++  // acabava ali e o fim da DRE saía como parágrafo solto (#790545).
++  const ehValorSolto=l=>{const t=String(l||'').replace(/\u00a0/g,' ').trim().replace(/^[*_]+|[*_]+$/g,'').trim();
++    return /\d/.test(t)&&RE_VALOR_SOLTO.test(t);};
++  // Só rótulo com palavra (não número solto) e um valor só: célula empilhada com
++  // vários valores ("Empréstimos" / "56.250" / "58.125") fica como estava.
++  const ehParRotuloValor=k=>ehRotuloSecao(linhas[k])&&/[A-Za-zÀ-ÿ]{3}/.test(linhas[k])
++    &&ehValorSolto(linhas[k+1])&&!ehValorSolto(linhas[k+2]);
+   for(let i=0;i<linhas.length;i++){
+     const l=linhas[i];
+     if(ehLinhaTabela(l))bufer.push(l);
+-    else if(bufer.length&&ehRotuloSecao(l)&&ehLinhaTabela(linhas[i+1]))bufer.push('\u0004'+l.trim());
++    else if(bufer.length&&ehParRotuloValor(i)){bufer.push(l.trim()+' | '+String(linhas[i+1]).trim());i++;}
++    else if(bufer.length&&ehRotuloSecao(l)&&(ehLinhaTabela(linhas[i+1])||ehParRotuloValor(i+1)))bufer.push('\u0004'+l.trim());
+     else{fecharBufer();saida.push(l);}
+   }
+   fecharBufer();

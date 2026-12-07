@@ -19,6 +19,7 @@ nunca foram publicados lá. O resto da tabela existe só na branch `cloudflare-p
 | 04/12 | `js/caixinhas.js` | Caixinhas completadas: +4.109 questões do perfil pré-edital SEFAZ (1.331 caixinhas novas; índices antigos intactos) | Sim: basta copiar `js/caixinhas.js` da `cloudflare-pages` e subir o cache do `sw.js` |
 | 04/12 | `2026-12-04-itens-romanos.patch` | Itens I, II, III (e 1, 2, 3) em linhas separadas também quando o negrito vem com o ponto fora (`**II**.`) ou com espaço dentro (`**II. **Texto`); some o `</strong>` solto que aparecia em ~270 enunciados | Sim (`js/app.js`, `sw.js`) |
 | 05/12 | `2026-12-05-toque-foco-movimento.patch` | Só CSS: efeitos de mouse só em tela com mouse (no celular grudavam); botão afunda ao apertar; anel de foco azul para Tab; respeita "reduzir movimento"; cinza secundário mais escuro no tema claro (contraste 5:1); rótulos de avaliação maiores no celular; `ontouchstart` no `<body>` para o iPhone mostrar o toque | Sim (`css/style.css`, `index.html`, `sw.js`) |
+| 07/12 | `2026-12-07-tabela-italico-valor-solto.patch` | Tabela em markdown: `*itálico*` e `***negrito itálico***` nas células sem asterisco cru; rótulo com o valor na linha de baixo ("(=) Resultado líquido" / "**9.100**") continua dentro do quadro (#790545) | Sim (`js/app.js`, `sw.js`) |
 
 ## Como aplicar na Netlify
 
