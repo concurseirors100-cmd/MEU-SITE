@@ -2477,7 +2477,7 @@ async function initStudy(){
   if(typeof perfilLimitarManutencao==='function')fila=await perfilLimitarManutencao(fila,statsMap);
   fila=await limitarPorAssunto(fila,statsMap);
   if(typeof varSubstituir==='function')fila=varSubstituir(fila);
-  fila=empurrarAdiadas(fila);   // disciplina pulada há menos de PULAR_DISC_HORAS vai para o fim (28/11)
+  fila=trocarAdiadas(fila);   // disciplina pulada há menos de PULAR_DISC_HORAS sai da fila, trocada por outra (28/11; troca 07/12)
   dueQueue=fila;
   dueIdx=0;updateSessBar();showCard();
 }
@@ -2875,9 +2875,10 @@ function pularAtual(){
   adiarDisciplina(disc);
   const sub=reposicaoDePulo(q);
   if(sub)dueQueue.push(sub);
-  dueQueue=[...dueQueue.slice(0,dueIdx),...empurrarAdiadas(dueQueue.slice(dueIdx))];
+  dueQueue=trocarAdiadas(dueQueue,dueIdx);   // 07/12: troca (não só reordena) o resto da disciplina adiada
+  const sobrou=dueQueue.slice(dueIdx).filter(x=>disciplinaDaMateria(x.materia,x.subtema)===disc).length;
   updateSidebar();updateSessBar();showCard();
-  notify(`⏭ Pulada — volta em ${dias} dias${n?' (pulada '+(n+1)+'x)':''}. ${disc} vai para o fim da fila pelas próximas ${PULAR_DISC_HORAS} h. Agendamento intacto.`,'ok');
+  notify(`⏭ Pulada — volta em ${dias} dias${n?' (pulada '+(n+1)+'x)':''}. ${disc} fica fora da fila pelas próximas ${PULAR_DISC_HORAS} h${sobrou?` (sem outra disciplina disponível, ${sobrou} ficou no fim)`:''}. Agendamento intacto.`,'ok');
 }
 // ===== PULAR ADIA A DISCIPLINA (28/11, pedido do Anderson) =====
 // Pular costuma ser "agora não dá para esta matéria" (ex.: Estatística fora de casa), mas a
@@ -2899,11 +2900,95 @@ function adiarDisciplina(disc){
   o[disc]=agora+PULAR_DISC_HORAS*3600000;
   try{localStorage.setItem(CHAVE_DISC_ADIADAS,JSON.stringify(o));}catch(e){}
 }
-// Reordena mantendo a ordem relativa: primeiro o que não é de disciplina adiada.
+// Reordena mantendo a ordem relativa: primeiro o que não é de disciplina adiada; entre as
+// adiadas, a pulada mais recentemente fica por último (07/12).
 function empurrarAdiadas(fila){
   const ad=discAdiadas();if(!ad.size)return fila;
-  const ehAd=x=>ad.has(disciplinaDaMateria(x.materia,x.subtema));
-  return [...fila.filter(x=>!ehAd(x)),...fila.filter(ehAd)];
+  let o={};try{o=JSON.parse(localStorage.getItem(CHAVE_DISC_ADIADAS)||'{}')||{};}catch(e){}
+  const dq=x=>disciplinaDaMateria(x.materia,x.subtema);
+  const ehAd=x=>ad.has(dq(x));
+  const adiadas=fila.filter(ehAd).map((x,i)=>({x,i,t:o[dq(x)]||0})).sort((a,b)=>a.t-b.t||a.i-b.i).map(e=>e.x);
+  return [...fila.filter(x=>!ehAd(x)),...adiadas];
+}
+// ===== ⏭ TROCA A DISCIPLINA ADIADA (07/12, relato do Anderson) =====
+// "Aperto pular e logo em seguida aparece a mesma disciplina." Medido no Chrome dele: 49 de 60
+// respondidas, e as 12 que restavam na fila eram TODAS de Mat./Estat./RL e Economia, as duas
+// adiadas. O piso diário e o déficit de inéditas puxam justamente a disciplina mais atrás — a
+// que ele vem pulando —, e empurrarAdiadas só reordenava: o "fim da fila" era a fila inteira.
+// Agora cada questão de disciplina adiada no resto da fila é TROCADA por uma de outra
+// disciplina: inédita por inédita (disciplina mais atrás da meta de inéditas), revisão por
+// revisão (erro em aberto na frente, depois score, no máximo 2 trocas por disciplina), sem
+// passar do limite por assunto, uma raiz por dia, e sem disciplina de manutenção se houver
+// alternativa. Nada muda de agendamento: a trocada continua vencida e volta numa montagem da
+// fila depois das 3 h. Só se não houver alternativa ela fica, no fim.
+function trocarAdiadas(fila,inicio){
+  inicio=inicio||0;
+  const ad=discAdiadas();if(!ad.size)return fila;
+  const dq=x=>disciplinaDaMateria(x.materia,x.subtema);
+  const resto=fila.slice(inicio);
+  const posAd=[];resto.forEach((x,i)=>{if(ad.has(dq(x)))posAd.push(i);});
+  if(!posAd.length)return fila;
+  const naFila=new Set(fila.map(x=>x.id));
+  const raizes=new Set(fila.map(raizDaQuestao));
+  const cont=new Map();resto.forEach(x=>{if(!ad.has(dq(x))){const k=chaveAssunto(x);cont.set(k,(cont.get(k)||0)+1);}});
+  const ehMan=x=>{const e=entradaEdital(x.materia,x.subtema);return !!(e&&e.man);};
+  let pool=questions.filter(x=>naSessao(x)&&!naFila.has(x.id)&&!ad.has(dq(x)));
+  if(pool.some(x=>!ehMan(x)))pool=pool.filter(x=>!ehMan(x));
+  if(!pool.length)return [...fila.slice(0,inicio),...empurrarAdiadas(resto)];
+  const st=estatisticasPorAssunto(), stN=statsComTetoFatia(st,TETO_FATIA_NOVAS);
+  // Candidatas agrupadas por disciplina, pontuadas só quando a disciplina é escolhida e com
+  // UM score por assunto (o representante: erro em aberto, depois o mais atrasado). Pontuar as
+  // ~11 mil elegíveis questão a questão levava ~5 s no banco real (calcScore ~1,3 ms cada).
+  // A lista alterna os assuntos (o 1º de cada, depois o 2º...) para não encher um só.
+  const grupoN=new Map(),grupoV=new Map(),cacheL=new Map();
+  pool.forEach(x=>{
+    const d=dq(x),nova=ehNovaFila(x);
+    if(!nova&&!((x.acertos||0)||(x.erros||0)||(x.reps||0)))return;
+    const g=nova?grupoN:grupoV;if(!g.has(d))g.set(d,[]);g.get(d).push(x);
+  });
+  const lista=(g,d,nova)=>{
+    const ch=(nova?'n':'v')+d;if(cacheL.has(ch))return cacheL.get(ch);
+    const ue=x=>(!nova&&ultimaFoiErro(x))?1:0;
+    const porA=new Map();g.get(d).forEach(x=>{const k=chaveAssunto(x);if(!porA.has(k))porA.set(k,[]);porA.get(k).push(x);});
+    const blocos=[];
+    porA.forEach(L=>{
+      const top=L.map(x=>({x,e:ue(x),a:diasAtraso(x)})).sort((p,q)=>q.e-p.e||q.a-p.a).slice(0,LIMITE_ASSUNTO_DIA).map(o=>o.x);
+      const rep=top[0];
+      blocos.push({top,p:(ue(rep)&&!ehLeech(rep))?1:0,s:calcScore(rep,nova?stN:st)});
+    });
+    blocos.sort((p,q)=>q.p-p.p||q.s-p.s);
+    const out=[];for(let r=0;r<LIMITE_ASSUNTO_DIA;r++)blocos.forEach(b=>{if(b.top[r])out.push(b.top[r]);});
+    cacheL.set(ch,out);return out;
+  };
+  const jaNaFila={};resto.forEach(x=>{if(ehNovaFila(x)&&!ad.has(dq(x))){const d=dq(x);jaNaFila[d]=(jaNaFila[d]||0)+1;}});
+  const est=grupoN.size?estadoDeficitNovas([...grupoN.keys()],jaNaFila):null;
+  const usados=new Set(),porDisc={},POR_DISC=2;
+  const cabe=x=>!usados.has(x.id)&&!raizes.has(raizDaQuestao(x))&&(cont.get(chaveAssunto(x))||0)<limiteAssuntoDia(x);
+  // inédita: disciplina mais atrás da meta de inéditas (até POR_DISC trocas cada; depois qualquer)
+  const pegarNova=(teto)=>{
+    if(!est)return null;
+    const ds=[...grupoN.keys()].filter(d=>(porDisc[d]||0)<teto)
+      .sort((a,b)=>((est.meta[b]/est.W)*(est.T+1)-(est.serv[b]||0))-((est.meta[a]/est.W)*(est.T+1)-(est.serv[a]||0)));
+    for(const d of ds){const x=lista(grupoN,d,true).find(cabe);if(x){est.serv[d]=(est.serv[d]||0)+1;est.T++;return{q:x,d};}}
+    return null;
+  };
+  // revisão: rodízio — a disciplina com menos trocas até agora (empate: mais revisões vencidas)
+  const pegarVelha=(teto)=>{
+    const ds=[...grupoV.keys()].filter(d=>(porDisc[d]||0)<teto)
+      .sort((a,b)=>(porDisc[a]||0)-(porDisc[b]||0)||grupoV.get(b).length-grupoV.get(a).length);
+    for(const d of ds){const x=lista(grupoV,d,false).find(cabe);if(x)return{q:x,d};}
+    return null;
+  };
+  posAd.forEach(i=>{
+    const o=resto[i];
+    const c=ehNovaFila(o)
+      ?(pegarNova(POR_DISC)||pegarVelha(POR_DISC)||pegarNova(Infinity)||pegarVelha(Infinity))
+      :(pegarVelha(POR_DISC)||pegarNova(POR_DISC)||pegarVelha(Infinity)||pegarNova(Infinity));
+    if(!c)return;
+    resto[i]=c.q;usados.add(c.q.id);raizes.add(raizDaQuestao(c.q));
+    const k=chaveAssunto(c.q);cont.set(k,(cont.get(k)||0)+1);porDisc[c.d]=(porDisc[c.d]||0)+1;
+  });
+  return [...fila.slice(0,inicio),...empurrarAdiadas(resto)];
 }
 // Escolhe a questão que ocupa a vaga da pulada: do mesmo tipo (inédita por inédita,
 // revisão por revisão; erro em aberto na frente), de outro assunto, sem passar do
@@ -2916,7 +3001,10 @@ function reposicaoDePulo(pulada){
   const pool0=questions.filter(x=>naSessao(x)&&!naFila.has(x.id)&&chaveAssunto(x)!==kP&&(cont.get(chaveAssunto(x))||0)<limiteAssuntoDia(x));
   // 28/11: a vaga vai para OUTRA disciplina (as adiadas pelo ⏭ ficam de fora, se houver alternativa)
   const ad=discAdiadas(), fora=x=>ad.has(disciplinaDaMateria(x.materia,x.subtema))||disciplinaDaMateria(x.materia,x.subtema)===disciplinaDaMateria(pulada.materia,pulada.subtema);
-  const pool=pool0.some(x=>!fora(x))?pool0.filter(x=>!fora(x)):pool0;
+  let pool=pool0.some(x=>!fora(x))?pool0.filter(x=>!fora(x)):pool0;
+  // 07/12: disciplina de manutenção (cota semanal) só entra se não houver outra
+  const ehMan=x=>{const e=entradaEdital(x.materia,x.subtema);return !!(e&&e.man);};
+  if(pool.some(x=>!ehMan(x)))pool=pool.filter(x=>!ehMan(x));
   if(!pool.length)return null;
   const st=estatisticasPorAssunto();
   // 01/12: inédita pulada → a vaga vai para a disciplina mais atrás da meta de inéditas (antes
