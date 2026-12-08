@@ -405,6 +405,7 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--ink);min-h
 .pratica-resp{margin-top:6px}.pratica-resp summary{cursor:pointer;font-size:12px;color:var(--accent2);font-weight:600}
 .pratica-alerta{background:var(--accent-light);color:var(--accent);border-radius:6px;padding:6px 10px;margin-top:10px;font-size:12.5px}
 .pratica-rodape{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding-top:8px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)}
+.pratica-formula{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:4px 8px;display:inline-block}
 .pratica-carregando{color:var(--muted);font-style:italic}.pratica-erro{color:var(--accent)}
 /* ===== DASHBOARD POR DISCIPLINA ===== */
 .dash-ctl{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}

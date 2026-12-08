@@ -5159,13 +5159,67 @@ function praticaMaterialExtra(q){
   try{notas=(resumos||[]).filter(r=>r.questaoId===q.id||((r.materia||'')===(q.materia||'').trim()&&(r.subtema||'')===(q.subtema||'').trim())).slice(-3).map(r=>'- '+praticaTextoPuro(r.nota,300));}catch(e){}
   return {blocoIrmas,notas:notas.join('\n')};
 }
-function praticaPrompt(q){
-  const base=montarTextoQuestaoAtual()||'';
-  const {blocoIrmas,notas}=praticaMaterialExtra(q);
-  return `MATERIAL PRINCIPAL (a questão que o candidato acabou de resolver):\n${base}\n\n`
-   +(blocoIrmas?`MATERIAL DE APOIO (outras questões do mesmo assunto no banco dele):\n${blocoIrmas}\n\n`:'')
-   +(notas?`ANOTAÇÕES DO CANDIDATO SOBRE O ASSUNTO:\n${notas}\n\n`:'')
-   +`TAREFA: escreva o "Na prática" desta questão — comentários práticos que façam o candidato ENTENDER a regra cobrada, não decorar. Público: candidato a auditor fiscal (ISS Manaus, banca FCC).\n\n`
+// ----- Formato do "Na prática" por tipo de questão -----
+// "padrao": o de sempre (cenário real, passo a passo, contraste…), para as matérias
+//           de regra (Direito, Contabilidade, Auditoria…) e para questões teóricas.
+// "calculo": Matemática Financeira e questões de conta de Estatística/RL — o que
+//           importa é reconhecer a ferramenta, a fórmula, a conta enxuta e de que
+//           erro saiu cada alternativa errada.
+// "portugues": a regra em uma linha + o TESTE prático que resolve qualquer frase,
+//           aplicado à frase da questão, e o par mínimo que inverte a resposta.
+function praticaAltsNumericas(q){
+  const alts=(q.alternativas||[]).map(a=>praticaTextoPuro(a).replace(/^\s*[A-Ea-e]\)\s*/,'')).filter(Boolean);
+  if(alts.length<3)return false;
+  const num=alts.filter(a=>/\d/.test(a)&&(a.match(/[A-Za-zÀ-ú]{3,}/g)||[]).length<=4).length;
+  return num/alts.length>=0.6;
+}
+function praticaNumerosEnunciado(q){return (praticaTextoPuro(q.questao).match(/\d+(?:[.,]\d+)?/g)||[]).length;}
+function praticaFormato(q){
+  const m=String(q.materia||''),sub=String(q.subtema||'');
+  if(/portugu/i.test(m))return 'portugues';
+  if(/matem[aá]tica financeira/i.test(m))return (praticaAltsNumericas(q)||praticaNumerosEnunciado(q)>=2)?'calculo':'padrao';
+  if(/estat[ií]stica|racioc[ií]nio l[oó]gico/i.test(m)){
+    if(/cr[ií]tico|argumenta/i.test(sub))return 'padrao';
+    const ce=(q.alternativas||[]).length<3;
+    return (praticaAltsNumericas(q)||(ce&&praticaNumerosEnunciado(q)>=3))?'calculo':'padrao';
+  }
+  return 'padrao';
+}
+const PRATICA_ROTULO={padrao:'padrão',calculo:'cálculo',portugues:'Português'};
+// Regras + blocos de cada formato (o mesmo texto vai para a API, para a IA externa e para o lote)
+function praticaInstrucoes(formato){
+  if(formato==='calculo')return `TAREFA: escreva o "Na prática" desta questão de CÁLCULO — o que faz o candidato reconhecer a ferramenta certa na próxima questão parecida e não cair nas alternativas montadas a partir de erros comuns. Público: candidato a auditor fiscal, banca FCC. NÃO invente cenário de fiscal ou de empresa: o foco é a conta.\n\n`
+   +`REGRAS:\n`
+   +`- O gabarito oficial manda. Refaça a conta com os números da questão; se não chegar ao gabarito, NÃO force: explique o problema em "alerta".\n`
+   +`- Fórmulas e propriedades matemáticas/estatísticas padrão podem ser usadas. Valores de tabela (normal, t, fator de juros) só se estiverem no material.\n`
+   +`- Linguagem simples, como um professor no quadro. Contas escritas por extenso (ex.: 1,155 ÷ 1,05 = 1,10).\n`
+   +`- Se o material não sustentar algum bloco, deixe-o vazio ("" ou []). Não invente para preencher.\n\n`
+   +`BLOCOS:\n`
+   +`- "reconhecer": as pistas do enunciado que dizem qual conceito/fórmula usar (palavras-gatilho, dados fornecidos) e com o que NÃO confundir. Até 300 caracteres.\n`
+   +`- "formula": a fórmula-chave em UMA linha, com o significado de cada letra se necessário. "" se a questão não usa fórmula.\n`
+   +`- "passos": a resolução enxuta com os números da questão, 2 a 5 passos curtos, terminando no gabarito.\n`
+   +`- "atalho": um atalho de prova — estimativa, eliminação de alternativas, conta de cabeça, simetria, ordem de grandeza. Até 250 caracteres. "" se não houver um atalho real.\n`
+   +`- "erradas": de onde saiu cada alternativa errada, como lista de {"alternativa":"B) 10,5%","erro":"subtraiu as taxas em vez de dividir"}. SÓ inclua uma alternativa se você refez a conta errada e ela dá EXATAMENTE o valor dela. [] se não souber.\n`
+   +`- "resumo": o RESUMO ESSENCIAL em 2 a 3 frases: o conceito que decide, a conta-chave e o erro mais tentador. Marque com **negrito** 2 a 3 termos-chave. Até 400 caracteres.\n`
+   +`- "teste": uma questão rápida com a MESMA estrutura e OUTROS números, {"pergunta":"...","resposta":"resultado + a conta"}. Confira a conta.\n`
+   +`- "alerta": "" ou o problema encontrado.\n\n`;
+  if(formato==='portugues')return `TAREFA: escreva o "Na prática" desta questão de LÍNGUA PORTUGUESA — o que faz o candidato resolver sozinho a próxima frase parecida, com um teste prático, e não decorar. Público: candidato a auditor fiscal, banca FCC. NÃO invente cenário de fiscal ou de empresa.\n\n`
+   +`REGRAS:\n`
+   +`- A regra gramatical vem do material (principalmente do comentário do professor). Não cite norma, gramático ou exceção que não esteja no material ou que não seja consenso da gramática normativa.\n`
+   +`- O gabarito oficial manda. Se o gabarito e o comentário não fecharem entre si, explique em "alerta".\n`
+   +`- Frases de exemplo devem ser curtas e inventadas por você (não copie trechos longos do texto da questão).\n`
+   +`- Se o material não sustentar algum bloco, deixe-o vazio (""). Não invente para preencher.\n`
+   +`- Se for interpretação de texto: "regra" = o que a banca está pedindo (inferência, ideia central, referência, sentido no contexto); "teste" = como confirmar no texto (a palavra ou o trecho que decide); "par" = a leitura vizinha que parece certa e por que não é.\n\n`
+   +`BLOCOS:\n`
+   +`- "regra": a regra que decide a questão em UMA frase. Até 200 caracteres.\n`
+   +`- "teste": o TESTE PRÁTICO que resolve qualquer frase desse tipo (ex.: trocar por palavra masculina na crase; trocar "que" por "o qual"; retirar o trecho entre vírgulas; substituir por pronome). Até 250 caracteres.\n`
+   +`- "aplicacao": o teste aplicado à frase/trecho da questão, mostrando o resultado. Até 300 caracteres.\n`
+   +`- "par": PAR MÍNIMO — a mesma frase com UMA mudança que inverte a resposta, e por quê. Até 250 caracteres.\n`
+   +`- "pegadinha": como a FCC costuma montar a alternativa errada nesse ponto (o que parece certo e não é). Até 250 caracteres.\n`
+   +`- "resumo": o RESUMO ESSENCIAL em 2 a 3 frases: a regra, por que a correta está certa e o detalhe que derruba a mais tentadora. Marque com **negrito** 2 a 3 termos-chave. Até 400 caracteres.\n`
+   +`- "verifica": uma frase NOVA para o candidato aplicar o teste, {"pergunta":"...","resposta":"..."}.\n`
+   +`- "alerta": "" ou o problema encontrado.\n\n`;
+  return `TAREFA: escreva o "Na prática" desta questão — comentários práticos que façam o candidato ENTENDER a regra cobrada, não decorar. Público: candidato a auditor fiscal (ISS Manaus, banca FCC).\n\n`
    +`REGRAS:\n`
    +`- A regra jurídica/técnica vem do material acima (principalmente do comentário do professor). É PROIBIDO citar artigo, lei, súmula, prazo, percentual, alíquota ou valor legal que não esteja no material.\n`
    +`- Valores de EXEMPLO (preço de um contrato, faturamento de uma empresa) podem ser inventados, desde que fique claro que são exemplo.\n`
@@ -5179,21 +5233,69 @@ function praticaPrompt(q){
    +`- "resumo": o RESUMO ESSENCIAL da questão, pontual: em 2 a 4 frases curtas, a regra que decide a questão, por que a alternativa correta está certa e o detalhe que derruba a alternativa mais tentadora. Marque com **negrito** os 2 a 4 termos-chave. Até 450 caracteres. É o que o candidato lê para relembrar a questão em 10 segundos.\n`
    +`- "conecta": 1 ou 2 assuntos vizinhos que costumam cair junto, e a ligação. Até 250 caracteres.\n`
    +`- "teste": uma pergunta rápida de verificação, aplicando a regra a um caso novo, {"pergunta":"...","resposta":"..."}.\n`
-   +`- "alerta": "" ou o problema encontrado.\n\n`
+   +`- "alerta": "" ou o problema encontrado.\n\n`;
+}
+// Modelo do JSON que a IA externa devolve, por formato
+function praticaModeloJSON(formato){
+  if(formato==='calculo')return {formato:'calculo',reconhecer:'...',formula:'...',passos:['...'],atalho:'...',erradas:[{alternativa:'...',erro:'...'}],resumo:'...',teste:{pergunta:'...',resposta:'...'},alerta:''};
+  if(formato==='portugues')return {formato:'portugues',regra:'...',teste:'...',aplicacao:'...',par:'...',pegadinha:'...',resumo:'...',verifica:{pergunta:'...',resposta:'...'},alerta:''};
+  return {cenario:'...',passos:['...'],contraste:'...',resumo:'...',conecta:'...',teste:{pergunta:'...',resposta:'...'},alerta:''};
+}
+function praticaPrompt(q,base){
+  if(base==null)base=montarTextoQuestaoAtual()||'';
+  const {blocoIrmas,notas}=praticaMaterialExtra(q);
+  return `MATERIAL PRINCIPAL (a questão que o candidato acabou de resolver):\n${base}\n\n`
+   +(blocoIrmas?`MATERIAL DE APOIO (outras questões do mesmo assunto no banco dele):\n${blocoIrmas}\n\n`:'')
+   +(notas?`ANOTAÇÕES DO CANDIDATO SOBRE O ASSUNTO:\n${notas}\n\n`:'')
+   +praticaInstrucoes(praticaFormato(q))
    +`Entregue chamando a ferramenta registrar_pratica com esses campos.`;
 }
 // A resposta vem por "tool use" (ferramenta com esquema): a API devolve o objeto
 // já estruturado, sem o modelo precisar escrever JSON à mão. Escrever JSON solto
 // quebrava sempre que o texto tinha aspas dentro (ex.: "Identifying", SQL com 'x'):
 // "Expected ',' or '}' after property value".
-const PRATICA_TOOL={name:'registrar_pratica',description:'Registra o "Na prática" da questão.',
-  input_schema:{type:'object',properties:{
+const PRATICA_TESTE={type:'object',properties:{pergunta:{type:'string'},resposta:{type:'string'}},required:['pergunta','resposta']};
+const PRATICA_SCHEMAS={
+  padrao:{type:'object',properties:{
     cenario:{type:'string'},passos:{type:'array',items:{type:'string'}},contraste:{type:'string'},
-    resumo:{type:'string'},
-    conecta:{type:'string'},
-    teste:{type:'object',properties:{pergunta:{type:'string'},resposta:{type:'string'}},required:['pergunta','resposta']},
-    alerta:{type:'string'}},
-    required:['cenario','passos','contraste','resumo','conecta','teste','alerta']}};
+    resumo:{type:'string'},conecta:{type:'string'},teste:PRATICA_TESTE,alerta:{type:'string'}},
+    required:['cenario','passos','contraste','resumo','conecta','teste','alerta']},
+  calculo:{type:'object',properties:{
+    reconhecer:{type:'string'},formula:{type:'string'},passos:{type:'array',items:{type:'string'}},atalho:{type:'string'},
+    erradas:{type:'array',items:{type:'object',properties:{alternativa:{type:'string'},erro:{type:'string'}},required:['alternativa','erro']}},
+    resumo:{type:'string'},teste:PRATICA_TESTE,alerta:{type:'string'}},
+    required:['reconhecer','formula','passos','atalho','erradas','resumo','teste','alerta']},
+  portugues:{type:'object',properties:{
+    regra:{type:'string'},teste:{type:'string'},aplicacao:{type:'string'},par:{type:'string'},pegadinha:{type:'string'},
+    resumo:{type:'string'},verifica:PRATICA_TESTE,alerta:{type:'string'}},
+    required:['regra','teste','aplicacao','par','pegadinha','resumo','verifica','alerta']}};
+function praticaTool(formato){return {name:'registrar_pratica',description:'Registra o "Na prática" da questão.',input_schema:PRATICA_SCHEMAS[formato]||PRATICA_SCHEMAS.padrao};}
+// Normaliza o que a IA devolveu (API, colado ou lote) para o formato gravado na questão
+function praticaNormalizar(p,formato){
+  const str=x=>typeof x==='string'?x:'',arr=x=>Array.isArray(x)?x.filter(y=>typeof y==='string'&&y.trim()):[];
+  const tst=x=>({pergunta:str((x||{}).pergunta),resposta:str((x||{}).resposta)});
+  if(formato==='calculo')return {formato,reconhecer:str(p.reconhecer),formula:str(p.formula),passos:arr(p.passos),atalho:str(p.atalho),
+    erradas:(Array.isArray(p.erradas)?p.erradas:[]).filter(x=>x&&x.alternativa&&x.erro).map(x=>({alternativa:String(x.alternativa),erro:String(x.erro)})),
+    resumo:str(p.resumo),teste:tst(p.teste),alerta:str(p.alerta)};
+  if(formato==='portugues')return {formato,regra:str(p.regra),teste:str(p.teste),aplicacao:str(p.aplicacao),par:str(p.par),pegadinha:str(p.pegadinha),
+    resumo:str(p.resumo),verifica:tst(p.verifica),alerta:str(p.alerta)};
+  return {cenario:str(p.cenario),passos:arr(p.passos),contraste:str(p.contraste),resumo:str(p.resumo),
+    distorcoes:(p.distorcoes||[]).filter(x=>x&&x.banca&&x.certo),conecta:str(p.conecta),teste:tst(p.teste),alerta:str(p.alerta)};
+}
+// Formato de uma resposta: o que a IA declarou, se for válido; senão deduz pelos campos
+function praticaFormatoResposta(p,q){
+  if(p&&(p.formato==='calculo'||p.formato==='portugues'||p.formato==='padrao'))return p.formato;
+  if(p&&(p.reconhecer!=null||p.erradas!=null))return 'calculo';
+  if(p&&(p.regra!=null||p.verifica!=null))return 'portugues';
+  if(p&&p.cenario!=null)return 'padrao';
+  return praticaFormato(q);
+}
+function praticaRespostaValida(p,formato){
+  if(!p||typeof p!=='object')return false;
+  if(formato==='calculo')return typeof p.resumo==='string'&&p.teste&&typeof p.teste==='object'&&(Array.isArray(p.passos)||typeof p.reconhecer==='string');
+  if(formato==='portugues')return typeof p.resumo==='string'&&typeof p.regra==='string'&&p.verifica&&typeof p.verifica==='object';
+  return typeof p.cenario==='string'&&(typeof p.resumo==='string'||Array.isArray(p.distorcoes))&&p.teste&&typeof p.teste==='object';
+}
 function praticaParseTexto(txt){
   // plano B, só se a API não usar a ferramenta. Conserta aspas soltas dentro dos
   // textos: dentro de uma string, uma " só fecha a string se o próximo caractere
@@ -5215,10 +5317,10 @@ function praticaParseTexto(txt){
   }
   return JSON.parse(out);
 }
-async function praticaChamarAPI(modelo,prompt){
+async function praticaChamarAPI(modelo,prompt,formato){
   const res=await chamarClaude({model:modelo,max_tokens:2000,
-      system:'Você é professor de cursinho para concursos fiscais. Escreve em português do Brasil, claro e concreto. Entregue o resultado chamando a ferramenta registrar_pratica.',
-      tools:[PRATICA_TOOL],tool_choice:{type:'tool',name:'registrar_pratica'},
+      system:'Você é professor de cursinho para concursos fiscais (inclui Português, Matemática Financeira, Estatística e Raciocínio Lógico). Escreve em português do Brasil, claro e concreto. Entregue o resultado chamando a ferramenta registrar_pratica.',
+      tools:[praticaTool(formato)],tool_choice:{type:'tool',name:'registrar_pratica'},
       messages:[{role:'user',content:prompt}]});
   if(!res.ok){const e=await res.json().catch(()=>({}));const err=new Error((e.error&&e.error.message)||('HTTP '+res.status));err.status=res.status;throw err;}
   const j=await res.json();
@@ -5229,27 +5331,29 @@ async function praticaChamarAPI(modelo,prompt){
 // Menu do botão 💡 Na prática. Se a questão já tem o comentário, mostra; se não tem,
 // oferece três caminhos: gerar pela API (gasta crédito), copiar o pedido para uma IA
 // externa (grátis, ex.: Claude.ai ou ChatGPT) ou colar a resposta que ela devolveu.
-function praticaMenu(){
+let praticaRefazendoId=null; // questão em que o usuário pediu ↻ Refazer: a resposta colada pode substituir a antiga
+function praticaMenu(refazer){
   const q=dueQueue[dueIdx];
   if(!q){notify('Nenhuma questão ativa','err');return;}
   if(!document.getElementById('fc-ans').classList.contains('show')){notify('Responda a questão primeiro — o "Na prática" usa o comentário do professor','err');return;}
   const real=questions.find(x=>x.id===q.id)||q;
-  if(real.pratico){renderPratica(real,true);return;}
+  if(real.pratico&&!refazer){renderPratica(real,true);return;}
+  praticaRefazendoId=refazer?real.id:null;
   const box=document.getElementById('fc-pratica');
   box.style.display='block';
-  box.innerHTML=`<div class="pratica-box"><div class="pratica-tit" style="margin-bottom:8px">💡 Na prática — esta questão ainda não tem. Como quer gerar?</div>
+  box.innerHTML=`<div class="pratica-box"><div class="pratica-tit" style="margin-bottom:8px">💡 Na prática — ${refazer?'refazer':'esta questão ainda não tem'} (formato ${PRATICA_ROTULO[praticaFormato(real)]}). Como quer gerar?</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="note-btn" onclick="praticaCopiarExterno(true)" title="Copia o pedido pronto e abre o Claude Desktop numa conversa nova">🚀 Copiar e abrir no Claude <small>(grátis)</small></button>
       <button class="note-btn" onclick="praticaCopiarExterno(false)" title="Copia o pedido pronto para colar em qualquer IA (Claude.ai, ChatGPT…)">📋 Só copiar o pedido <small>(grátis)</small></button>
       <button class="note-btn" onclick="abrirColarPratica()" title="Cole aqui o JSON que a IA externa devolveu">📥 Colar resposta</button>
-      <button class="note-btn" onclick="gerarPratica(false)" title="Gera aqui mesmo, usando a chave da Anthropic">⚡ Gerar pela API <small>(gasta crédito)</small></button>
+      <button class="note-btn" onclick="gerarPratica(${refazer?'true':'false'})" title="Gera aqui mesmo, usando a chave da Anthropic">⚡ Gerar pela API <small>(gasta crédito)</small></button>
     </div>
     <div class="dash-cap" style="margin-top:8px">IA externa: copie o pedido, cole na IA, copie o JSON que ela devolver e clique em <b>📥 Colar resposta</b>. Fica salvo nesta questão, igual ao gerado pela API.</div></div>`;
 }
 async function praticaCopiarExterno(abrir){
   const q=dueQueue[dueIdx];if(!q)return;
   const real=questions.find(x=>x.id===q.id)||q;
-  const formato={itens:[{id:real.id,impressao:impressaoQuestao(real),pratico:{cenario:'...',passos:['...'],contraste:'...',resumo:'...',conecta:'...',teste:{pergunta:'...',resposta:'...'},alerta:''}}]};
+  const formato={itens:[{id:real.id,impressao:impressaoQuestao(real),pratico:praticaModeloJSON(praticaFormato(real))}]};
   const prompt=praticaPrompt(real).replace(/Entregue chamando a ferramenta registrar_pratica com esses campos\.\s*$/,'')
     +'FORMATO DA RESPOSTA: responda SOMENTE com o JSON abaixo, preenchido (sem texto antes ou depois). Copie "id" e "impressao" exatamente como estão.\n'
     +JSON.stringify(formato);
@@ -5269,15 +5373,16 @@ async function gerarPratica(refazer){
   box.style.display='block';
   box.innerHTML='<div class="pratica-box"><div class="pratica-carregando">💡 Gerando o "Na prática"… (alguns segundos)</div></div>';
   const prompt=praticaPrompt(real);
+  const fmt=praticaFormato(real);
   let d,modelo=MODELO_PRATICA;
   try{
-    try{d=await praticaChamarAPI(modelo,prompt);}
+    try{d=await praticaChamarAPI(modelo,prompt,fmt);}
     catch(e){
       // modelo indisponível na conta → tenta o modelo configurado no topo
-      if((e.status===404||e.status===400)&&/model/i.test(e.message)&&getModelo()!==MODELO_PRATICA){modelo=getModelo();d=await praticaChamarAPI(modelo,prompt);}
+      if((e.status===404||e.status===400)&&/model/i.test(e.message)&&getModelo()!==MODELO_PRATICA){modelo=getModelo();d=await praticaChamarAPI(modelo,prompt,fmt);}
       else throw e;
     }
-    real.pratico={...d,modelo,geradoEm:new Date().toISOString()};
+    real.pratico={...praticaNormalizar(d,fmt),modelo,geradoEm:new Date().toISOString()};
     if(q!==real)q.pratico=real.pratico;
     save();
     renderPratica(real,true);
@@ -5288,25 +5393,56 @@ async function gerarPratica(refazer){
     notify('Falha no "Na prática": '+msg,'err');
   }finally{praticaGerando=false;}
 }
+function praticaRefazer(){
+  const q=dueQueue[dueIdx];if(!q)return;
+  const real=questions.find(x=>x.id===q.id)||q;
+  if(!confirm('Refazer o "Na prática" desta questão no formato '+PRATICA_ROTULO[praticaFormato(real)]+'?\n\nOK = escolher como gerar (IA externa grátis ou API). O atual só é trocado quando o novo chegar.'))return;
+  praticaMenu(true);
+}
 function praticaFmt(s){return esc(String(s||'')).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');}
 function renderPratica(q,aberto){
   const box=document.getElementById('fc-pratica');if(!box)return;
   const p=q&&q.pratico;
   if(!p){box.style.display='none';box.innerHTML='';return;}
   const partes=[];
+  const bloco=(tit,html,cls)=>partes.push(`<div class="pratica-bloco${cls?' '+cls:''}"><div class="pratica-tit">${tit}</div>${html}</div>`);
+  const txt=x=>`<div>${praticaFmt(x)}</div>`;
+  const lista=(arr,tag)=>`<${tag}>${arr.map(x=>`<li>${praticaFmt(x)}</li>`).join('')}</${tag}>`;
+  const verif=(t,tit)=>{if(t&&t.pergunta)bloco(tit,`${txt(t.pergunta)}<details class="pratica-resp"><summary>Ver resposta</summary>${txt(t.resposta)}</details>`);};
   if(p.alerta)partes.push(`<div class="pratica-alerta">⚠️ ${praticaFmt(p.alerta)}</div>`);
-  if(p.cenario)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">🎯 Na vida real</div><div>${praticaFmt(p.cenario)}</div></div>`);
-  if(Array.isArray(p.passos)&&p.passos.length)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">🔢 Passo a passo</div><ol>${p.passos.map(x=>`<li>${praticaFmt(x)}</li>`).join('')}</ol></div>`);
-  if(p.contraste)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">⚖️ E se mudasse um detalhe?</div><div>${praticaFmt(p.contraste)}</div></div>`);
-  if(p.resumo)partes.push(`<div class="pratica-bloco pratica-resumo"><div class="pratica-tit">📌 Resumo essencial</div><div>${praticaFmt(p.resumo)}</div></div>`);
-  if(Array.isArray(p.distorcoes)&&p.distorcoes.length)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">🪤 Como a banca distorce</div><ul>${p.distorcoes.map(x=>`<li><span class="pratica-errado">“${praticaFmt(x.banca)}”</span><br>→ ${praticaFmt(x.certo)}</li>`).join('')}</ul></div>`);
-  if(p.conecta)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">🔗 Conecta com</div><div>${praticaFmt(p.conecta)}</div></div>`);
-  if(p.teste&&p.teste.pergunta)partes.push(`<div class="pratica-bloco"><div class="pratica-tit">✅ Teste rápido</div><div>${praticaFmt(p.teste.pergunta)}</div><details class="pratica-resp"><summary>Ver resposta</summary><div>${praticaFmt(p.teste.resposta)}</div></details></div>`);
+  if(p.formato==='calculo'){
+    if(p.reconhecer)bloco('🧭 Como reconhecer',txt(p.reconhecer));
+    if(p.formula)bloco('🧮 Fórmula-chave',`<div class="pratica-formula">${praticaFmt(p.formula)}</div>`);
+    if(Array.isArray(p.passos)&&p.passos.length)bloco('🔢 Resolução enxuta',lista(p.passos,'ol'));
+    if(p.atalho)bloco('⚡ Atalho de prova',txt(p.atalho));
+    if(Array.isArray(p.erradas)&&p.erradas.length)bloco('🪤 De onde saem as erradas',`<ul>${p.erradas.map(x=>`<li><span class="pratica-errado">${praticaFmt(x.alternativa)}</span> → ${praticaFmt(x.erro)}</li>`).join('')}</ul>`);
+    if(p.resumo)bloco('📌 Resumo essencial',txt(p.resumo),'pratica-resumo');
+    verif(p.teste,'✅ Teste rápido (outros números)');
+  }else if(p.formato==='portugues'){
+    if(p.regra)bloco('📏 A regra em uma linha',txt(p.regra));
+    if(p.teste&&typeof p.teste==='string')bloco('🔍 Teste que resolve',txt(p.teste));
+    if(p.aplicacao)bloco('✍️ Aplicando na frase',txt(p.aplicacao));
+    if(p.par)bloco('⚖️ Par mínimo',txt(p.par));
+    if(p.pegadinha)bloco('🪤 Pegadinha da FCC',txt(p.pegadinha));
+    if(p.resumo)bloco('📌 Resumo essencial',txt(p.resumo),'pratica-resumo');
+    verif(p.verifica,'✅ Teste rápido (frase nova)');
+  }else{
+    if(p.cenario)bloco('🎯 Na vida real',txt(p.cenario));
+    if(Array.isArray(p.passos)&&p.passos.length)bloco('🔢 Passo a passo',lista(p.passos,'ol'));
+    if(p.contraste)bloco('⚖️ E se mudasse um detalhe?',txt(p.contraste));
+    if(p.resumo)bloco('📌 Resumo essencial',txt(p.resumo),'pratica-resumo');
+    if(Array.isArray(p.distorcoes)&&p.distorcoes.length)bloco('🪤 Como a banca distorce',`<ul>${p.distorcoes.map(x=>`<li><span class="pratica-errado">“${praticaFmt(x.banca)}”</span><br>→ ${praticaFmt(x.certo)}</li>`).join('')}</ul>`);
+    if(p.conecta)bloco('🔗 Conecta com',txt(p.conecta));
+    verif(p.teste,'✅ Teste rápido');
+  }
+  // questão que hoje cairia num formato novo, mas foi gerada no formato antigo
+  const fmtAtual=praticaFormato(q),fmtSalvo=p.formato||'padrao';
+  const avisoFormato=fmtAtual!==fmtSalvo?`<span>Gerado no formato ${PRATICA_ROTULO[fmtSalvo]||fmtSalvo}; ↻ Refazer usa o formato ${PRATICA_ROTULO[fmtAtual]}.</span>`:'';
   const quando=p.geradoEm?new Date(p.geradoEm).toLocaleDateString('pt-BR'):'';
   box.style.display='block';
   box.innerHTML=`<details class="pratica-box"${aberto?' open':''}><summary>💡 Na prática <small>salvo${quando?' em '+quando:''}</small></summary>`
     +partes.join('')
-    +`<div class="pratica-rodape"><span>Gerado por IA a partir do comentário do professor — confira números com a lei.</span><button class="note-btn" onclick="gerarPratica(true)">↻ Refazer</button></div></details>`;
+    +`<div class="pratica-rodape"><span>Gerado por IA a partir do comentário do professor — ${fmtSalvo==='padrao'?'confira números com a lei':'confira as contas e a regra'}.${avisoFormato?' ':''}${avisoFormato}</span><button class="note-btn" onclick="praticaRefazer()">↻ Refazer</button></div></details>`;
 }
 
 // ===== 💡 NA PRÁTICA EM LOTE (gerado fora do site) =====
@@ -5421,10 +5557,15 @@ async function exportarLotePratica(){
   const nome=`Lote ${seq}`;
   lotes.push({nome,criadoEm:new Date().toISOString(),ids:alvo.map(q=>q.id)});salvarLotesPratica(lotes);
   const itens=alvo.map(q=>{const {blocoIrmas,notas}=praticaMaterialExtra(q);
-    return {id:q.id,impressao:impressaoQuestao(q),materia:q.materia||'',subtema:q.subtema||'',
+    return {id:q.id,impressao:impressaoQuestao(q),materia:q.materia||'',subtema:q.subtema||'',formato:praticaFormato(q),
       material:montarTextoDeQuestao(q),apoio:blocoIrmas||'',anotacoes:notas||''};});
-  const payload={tipo:'questia-pratica-pedido',versao:2,lote:nome,geradoEm:new Date().toISOString(),
-    total:itens.length,instrucoes:'mesmas regras e blocos do botão 💡 Na prática',itens};
+  const usados=[...new Set(itens.map(i=>i.formato))];
+  const instrucoesPorFormato={},modeloPorFormato={};
+  usados.forEach(f=>{instrucoesPorFormato[f]=praticaInstrucoes(f).trim();modeloPorFormato[f]=praticaModeloJSON(f);});
+  const payload={tipo:'questia-pratica-pedido',versao:3,lote:nome,geradoEm:new Date().toISOString(),
+    total:itens.length,
+    instrucoes:'Cada item tem um "formato" (padrao, calculo ou portugues). Gere o "pratico" de cada item seguindo instrucoesPorFormato[formato] e devolva no molde modeloPorFormato[formato] (inclua o campo "formato"). Resposta: {"tipo":"questia-pratica-resposta","versao":3,"lote":"<copiar>","itens":[{"id":<mesmo>,"impressao":"<cópia exata>","pratico":{...}}]}.',
+    instrucoesPorFormato,modeloPorFormato,itens};
   const blob=new Blob([JSON.stringify(payload,null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download=`questia-pratica-pedido-lote${seq}-${itens.length}q-${today()}.json`;document.body.appendChild(a);a.click();a.remove();
@@ -5464,29 +5605,30 @@ function aplicarLotePratica(d){
     if(!Array.isArray(itens)||!itens.length){notify('Arquivo sem itens','err');return;}
     const sobrescrever=!!(document.getElementById('lotepr-sobre')||{}).checked;
     const porId=new Map(questions.map(q=>[q.id,q]));
-    const bom=p=>p&&typeof p==='object'&&typeof p.cenario==='string'&&(typeof p.resumo==='string'||Array.isArray(p.distorcoes))&&p.teste&&typeof p.teste==='object';
-    const aplicar=[],rec={semQuestao:[],textoMudou:[],jaTinha:[],formato:[]};
+    const aplicar=[],rec={semQuestao:[],textoMudou:[],jaTinha:[],formato:[],formatoAntigo:[]};
     itens.forEach(it=>{
       const q=porId.get(it.id)??porId.get(Number(it.id));
       if(!q){rec.semQuestao.push(it.id);return;}
       if(!it.impressao||it.impressao!==impressaoQuestao(q)){rec.textoMudou.push(it.id);return;}
-      if(!bom(it.pratico)){rec.formato.push(it.id);return;}
-      if(q.pratico&&!sobrescrever){rec.jaTinha.push(it.id);return;}
-      aplicar.push({q,p:it.pratico});
+      const fmt=praticaFormatoResposta(it.pratico,q);
+      if(!praticaRespostaValida(it.pratico,fmt)){rec.formato.push(it.id);return;}
+      // Mat. Financeira, Estatística/RL de conta e Português têm de vir no formato próprio
+      if(fmt==='padrao'&&praticaFormato(q)!=='padrao'){rec.formatoAntigo.push(it.id);return;}
+      if(q.pratico&&!sobrescrever&&q.id!==praticaRefazendoId){rec.jaTinha.push(it.id);return;}
+      aplicar.push({q,p:it.pratico,fmt});
     });
     const lin=[`• ${aplicar.length} recebem o "Na prática"`];
     if(rec.textoMudou.length)lin.push(`• ${rec.textoMudou.length} recusadas: o texto/gabarito mudou desde a exportação (${rec.textoMudou.slice(0,8).join(', ')}${rec.textoMudou.length>8?'…':''})`);
     if(rec.semQuestao.length)lin.push(`• ${rec.semQuestao.length} recusadas: questão não está no banco`);
+    if(rec.formatoAntigo.length)lin.push(`• ${rec.formatoAntigo.length} recusadas: vieram no formato antigo, mas são de cálculo/Português — gere de novo com o pedido atual (${rec.formatoAntigo.slice(0,8).join(', ')})`);
     if(rec.formato.length)lin.push(`• ${rec.formato.length} recusadas: formato incompleto (${rec.formato.slice(0,8).join(', ')})`);
     if(rec.jaTinha.length)lin.push(`• ${rec.jaTinha.length} ignoradas: já tinham "Na prática" (marque "sobrescrever" para trocar)`);
     if(!aplicar.length){alert('Nada a gravar:\n\n'+lin.join('\n'));return;}
     if(!confirm('Importar "Na prática" em lote?\n\n'+lin.join('\n')+'\n\nSó o "Na prática" é gravado — enunciado, gabarito, agendamento, acertos e erros não são tocados.'))return;
     const agora=new Date().toISOString();
-    aplicar.forEach(({q,p})=>{q.pratico={cenario:p.cenario||'',passos:Array.isArray(p.passos)?p.passos:[],contraste:p.contraste||'',
-      resumo:typeof p.resumo==='string'?p.resumo:'',distorcoes:(p.distorcoes||[]).filter(x=>x&&x.banca&&x.certo),conecta:p.conecta||'',
-      teste:{pergunta:(p.teste||{}).pergunta||'',resposta:(p.teste||{}).resposta||''},alerta:p.alerta||'',
+    aplicar.forEach(({q,p,fmt})=>{q.pratico={...praticaNormalizar(p,fmt),
       modelo:p.modelo||d.modelo||'Claude (lote externo)',geradoEm:agora,origem:'lote'};});
-    save();
+    save();praticaRefazendoId=null;
     {const saiu=new Set([...aplicar.map(o=>String(o.q.id)),...rec.jaTinha.map(String)]);
      salvarLotesPratica(lerLotesPratica().map(l=>({...l,ids:(l.ids||[]).filter(id=>!saiu.has(String(id)))})).filter(l=>l.ids.length));
      renderStatusLotePratica();}
