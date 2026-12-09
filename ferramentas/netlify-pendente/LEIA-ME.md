@@ -20,6 +20,7 @@ nunca foram publicados lá. O resto da tabela existe só na branch `cloudflare-p
 | 04/12 | `2026-12-04-itens-romanos.patch` | Itens I, II, III (e 1, 2, 3) em linhas separadas também quando o negrito vem com o ponto fora (`**II**.`) ou com espaço dentro (`**II. **Texto`); some o `</strong>` solto que aparecia em ~270 enunciados | Sim (`js/app.js`, `sw.js`) |
 | 05/12 | `2026-12-05-toque-foco-movimento.patch` | Só CSS: efeitos de mouse só em tela com mouse (no celular grudavam); botão afunda ao apertar; anel de foco azul para Tab; respeita "reduzir movimento"; cinza secundário mais escuro no tema claro (contraste 5:1); rótulos de avaliação maiores no celular; `ontouchstart` no `<body>` para o iPhone mostrar o toque | Sim (`css/style.css`, `index.html`, `sw.js`) |
 | 07/12 | `2026-12-07-tabela-italico-valor-solto.patch` | Tabela em markdown: `*itálico*` e `***negrito itálico***` nas células sem asterisco cru; rótulo com o valor na linha de baixo ("(=) Resultado líquido" / "**9.100**") continua dentro do quadro (#790545) | Sim (`js/app.js`, `sw.js`) |
+| 09/12 | `2026-12-09-pesos-trib-const-adm.patch` | Perfil SEFAZ: Dir. Tributário 16 → 11,2 (−30%); Constitucional 4 → 6,88 e Administrativo 4 → 5,92 (60/40 dos pontos tirados); contagem de inéditas redistribuída uma vez (v3) | Sim (`js/app.js`, `sw.js`) |
 
 ## Como aplicar na Netlify
 

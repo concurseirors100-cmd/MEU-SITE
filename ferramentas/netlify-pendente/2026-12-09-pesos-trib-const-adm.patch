@@ -1,0 +1,51 @@
+diff --git a/js/app.js b/js/app.js
+index 88c9069..6622d49 100644
+--- a/js/app.js
++++ b/js/app.js
+@@ -2081,7 +2081,7 @@ function intercalarNuncaVistos(lista){
+ // ICMS), a contagem antiga de inéditas por disciplina não serve mais: disciplina nova começaria
+ // do zero e levaria quase todas as inéditas por dias (foi o que aconteceu com AFO e Economia em
+ // 28/11). Uma vez só, a contagem é redistribuída na proporção das metas novas (mesmo total).
+-const DEFICIT_VERSAO=2;
++const DEFICIT_VERSAO=3;   // 09/12: v3 = pesos novos de Trib./Const./Adm.
+ function migrarContagemNovas(meta){
+   const s=lerServidasNovas();if((s.v||1)>=DEFICIT_VERSAO)return null;
+   const T=Object.values(s.porDisc).reduce((a,x)=>a+(+x||0),0);
+@@ -3357,8 +3357,12 @@ function perfilPreEdital(){const p=perfilAtivo();return p==='sefaz'||p==='rfb_at
+ // ficam com 23% (ainda o dobro da prova, pelo déficit). Reforma e Const./Adm. viram disciplinas
+ // próprias (cada uma com a sua cota de inéditas). Leg. estadual volta como "ICMS e legislação
+ // estadual (estilo FCC)": a FCC repete os temas de ICMS entre estados (garimpo, nov/2026).
++// 09/12 (Anderson): Dir. Tributário −30% (16 → 11,2); os 4,8 pontos vão 60% para Constitucional
++// (4 → 6,88) e 40% para Administrativo (4 → 5,92). Soma continua 100. A contagem de inéditas é
++// redistribuída uma vez pelas metas novas (DEFICIT_VERSAO 3), senão Const./Adm. levariam quase
++// todas as inéditas por dias para "alcançar" a meta nova.
+ const EDITAL_SEFAZ=[
+- {"n":"Direito Tributário","p":"II","pts":16,"foco":true,"sR":0,"sA":0,"m":["Direito Tributário"]},
++ {"n":"Direito Tributário","p":"II","pts":11.2,"foco":true,"sR":0,"sA":0,"m":["Direito Tributário"]},
+  {"n":"Reforma Tributária","p":"II","pts":7,"foco":true,"sR":0,"sA":0,"m":["Reforma Tributária"]},
+  {"n":"Contabilidade","p":"II","pts":15,"sR":0,"sA":0,"m":["Contabilidade Geral","Contabilidade","Contabilidade de Custos"]},
+  {"n":"ICMS e legislação estadual (estilo FCC)","p":"II","pts":8,"sR":0,"sA":0,"m":["Legislação Tributária dos Estados e do Distrito Federal"]},
+@@ -3369,8 +3373,8 @@ const EDITAL_SEFAZ=[
+  {"n":"Economia e Finanças Públicas","p":"I","pts":7,"sR":0,"sA":0,"m":["Economia e Finanças Públicas"]},
+  // 28/11 (Anderson): AFO volta ao pré-edital — ementa da Receita Federal (Economia e Finanças Públicas com tópicos de AFO) e Agente de Tributos da SEFAZ-BA.
+  {"n":"AFO, Direito Financeiro e Contabilidade Pública","p":"I","pts":4,"sR":0,"sA":0,"m":["AFO, Direito Financeiro e Contabilidade Pública"]},
+- {"n":"Direito Constitucional","p":"I","pts":4,"sR":0,"sA":0,"m":["Direito Constitucional (CF/1988 e Doutrina)","Direito Constitucional"]},
+- {"n":"Direito Administrativo","p":"I","pts":4,"sR":0,"sA":0,"m":["Direito Administrativo (Doutrina e Leis Federais)","Direito Administrativo"]},
++ {"n":"Direito Constitucional","p":"I","pts":6.88,"sR":0,"sA":0,"m":["Direito Constitucional (CF/1988 e Doutrina)","Direito Constitucional"]},
++ {"n":"Direito Administrativo","p":"I","pts":5.92,"sR":0,"sA":0,"m":["Direito Administrativo (Doutrina e Leis Federais)","Direito Administrativo"]},
+  {"n":"Matemática Financeira, Estatística e Raciocínio Lógico","p":"I","pts":7,"sR":0,"sA":0,"m":["Matemática Financeira","Estatística","Raciocínio Lógico","Matemática"]},
+  {"n":"Direito Civil e Empresarial","p":"I","pts":4,"sR":0,"sA":0,"m":["Direito Civil","Direito Empresarial (Comercial)"]},
+  {"n":"Auditoria","p":"I","pts":4,"man":true,"sR":0,"sA":0,"m":["Auditoria Privada","Auditoria Governamental e Controle"]}
+diff --git a/sw.js b/sw.js
+index 1768eae..2de02a4 100644
+--- a/sw.js
++++ b/sw.js
+@@ -3,7 +3,7 @@
+ // Estratégia "rede primeiro": com internet, sempre busca a versão nova (assim uma
+ // atualização publicada chega sem precisar limpar nada); sem internet, usa a última
+ // cópia guardada. Os DADOS de estudo não passam por aqui — vivem no IndexedDB.
+-const CACHE = 'questia-v34';
++const CACHE = 'questia-v35';
+ const ESSENCIAIS = [
+   './', './index.html', './css/style.css',
+   './js/caixinhas.js', './js/app.js', './js/lupa.js', './js/variante.js', './js/leiseca.js', './js/perfil.js', './js/calculadora-revisao.js', './js/dashboard.js', './js/formulas.js',
