@@ -153,10 +153,11 @@ function semDicas(R,nome){
 function semDecisoesHist(){return semLer('questia_decisoes',[]);}
 function semCandidatas(R){
   const aj=semAjustes(),out=[];
-  if(!aj.memoriaLonga&&R.falsoResolvido.length){
+  // 10/12: oferecida sempre primeiro enquanto estiver desligada (o Anderson pediu o check-up)
+  if(!aj.memoriaLonga){
     const ex=R.falsoResolvido.slice(0,3).map(o=>o.a.subtema).join(', ');
     out.push({id:'memoria_longa',titulo:'Ligar a memória longa do erro e o check-up dos assuntos recuperados?',
-      porque:`${R.falsoResolvido.length} assunto${R.falsoResolvido.length>1?'s parecem resolvidos':' parece resolvido'} pelas últimas respostas, mas o histórico é fraco (ex.: ${ex}). Hoje o site olha só as 10 últimas respostas de cada assunto e esquece o resto.`,
+      porque:R.falsoResolvido.length?`${R.falsoResolvido.length} assunto${R.falsoResolvido.length>1?'s parecem resolvidos':' parece resolvido'} pelas últimas respostas, mas o histórico é fraco (ex.: ${ex}). Hoje o site olha só as 10 últimas respostas de cada assunto e esquece o resto.`:'Hoje o site olha só as 10 últimas respostas de cada assunto e esquece o resto; e assunto recuperado quase some da fila, sem teste de tempos em tempos.',
       efeito:'O erro do assunto passa a misturar as 10 últimas respostas (60%) com o histórico inteiro (40%). 3 acertos no mesmo dia não contam mais como “assunto recuperado”: precisam estar em pelo menos 2 dias diferentes. E o assunto recuperado não some: depois de 45 dias sem aparecer, volta em 4 questões espaçadas (🩺 check-up). Com 3 certas, o próximo check-up fica para o dobro do prazo (90 e depois 180 dias); com menos, o assunto volta a aparecer com mais frequência.',
       aplicar(){const a=semAjustes();a.memoriaLonga={desde:today()};semGravarAjustes(a);semanaEvento('Memória longa do erro ligada');}});
   }
