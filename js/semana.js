@@ -1,0 +1,321 @@
+// ===== SUA SEMANA (10/12/2026, pedido do Anderson) =====
+// Relatório semanal que "mastiga" o desempenho e traz UMA decisão pronta para aprovar.
+//  - Placar por disciplina, semana a semana (domingo a sábado), calculado do registro de
+//    respostas. O registro é o mesmo antes e depois de qualquer mudança de regra, então a
+//    trajetória não se perde; as semanas em que a regra mudou levam a marca ⚑.
+//  - Assuntos: "parece resolvido, mas o histórico é fraco", pioraram, melhoraram, pedem
+//    teoria (leeches) e nunca vistos com peso alto.
+//  - Decisão da semana: uma por semana, de um cardápio que o próprio site sabe aplicar
+//    (memória longa do erro, despausar matéria do programa, mais assuntos novos numa
+//    disciplina, teoria da semana). Toda decisão aceita vira um evento ⚑ e pode ser desfeita.
+//  - Leitura do estrategista: o Claude escreve um parágrafo só com os números calculados
+//    aqui (uma chamada por semana, guardada; botão para refazer).
+// Nada aqui altera o SM-2 nem apaga dado. Os ajustes ficam em localStorage.questia_ajustes.
+
+const SEM_N=6;                       // semanas fechadas no placar
+const SEM_MIN_ASSUNTO=6;             // respostas mínimas por período para comparar um assunto
+const SEM_EVENTOS_FIXOS=[            // mudanças de regra publicadas antes deste relatório
+  {dia:'2026-11-07',txt:'Perfil pré-edital SEFAZ'},
+  {dia:'2026-11-13',txt:'Leech com 3 erros; acerto em inéditas no painel'},
+  {dia:'2026-11-28',txt:'Balanceamento entre disciplinas; AFO no perfil; 2 irmãs por erro'},
+  {dia:'2026-11-30',txt:'Nova distribuição: pesos novos, 1 irmã por erro, erro recente (10 últimas), cobertura de assuntos novos'},
+  {dia:'2026-12-01',txt:'Piso diário por disciplina'},
+  {dia:'2026-12-07',txt:'Pular (⏭) passa a trocar de disciplina'},
+  {dia:'2026-12-09',txt:'Pesos SEFAZ: Tributário −30%; Constitucional e Administrativo sobem'},
+  {dia:'2026-12-10',txt:'Relatório “Sua semana”'}
+];
+
+function semIni(d){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-x.getDay());return x;}
+function semId(d){return ymd(semIni(d||new Date()));}
+function semFmt(dia){const p=dia.split('-');return p[2]+'/'+p[1];}
+function semLer(k,pad){try{const v=JSON.parse(localStorage.getItem(k)||'null');return v==null?pad:v;}catch(e){return pad;}}
+function semGravar(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+
+function semanaEvento(txt){
+  const ev=semLer('questia_eventos',[]);ev.push({dia:today(),txt:String(txt).slice(0,200)});
+  semGravar('questia_eventos',ev.slice(-200));
+}
+function semEventos(){return SEM_EVENTOS_FIXOS.concat(semLer('questia_eventos',[])).sort((a,b)=>a.dia<b.dia?-1:1);}
+function semAjustes(){return ajustesQuestia();}
+function semGravarAjustes(a){semGravar('questia_ajustes',a);}
+
+// ---------- cálculo ----------
+async function semanaCalcular(){
+  const L=(await lerLog()).slice().sort((a,b)=>a.ts-b.ts);
+  const porId=new Map(questions.map(q=>[q.id,q]));
+  const iniAtual=semIni(new Date());
+  const semanas=[];
+  for(let i=SEM_N;i>=0;i--){
+    const a=new Date(iniAtual);a.setDate(a.getDate()-7*i);
+    const b=new Date(a);b.setDate(b.getDate()+7);
+    semanas.push({ini:a.getTime(),fim:b.getTime(),id:ymd(a),atual:i===0});
+  }
+  const idxSem=ts=>{for(let i=0;i<semanas.length;i++)if(ts>=semanas[i].ini&&ts<semanas[i].fim)return i;return -1;};
+  const okDe=x=>(x.acertouClique===true||x.acertouClique===false)?(x.acertouClique?1:0):((x.nota===null||x.nota===undefined)?null:(x.nota!==0?1:0));
+  const nLog=new Map();L.forEach(x=>nLog.set(x.qid,(nLog.get(x.qid)||0)+1));
+  const vistoQ=new Set();
+  const somaPts=EDITAL.reduce((a,d)=>a+d.pts,0)||1;
+  const disc=new Map();
+  const novaLinha=()=>semanas.map(()=>({n:0,ok:0,nv:0,in:0,inOk:0}));
+  EDITAL.forEach(d=>disc.set(d.n,{nome:d.n,pts:d.pts,fatia:d.pts/somaPts,man:!!d.man,sem:novaLinha()}));
+  const getD=n=>{if(!disc.has(n))disc.set(n,{nome:n,pts:0,fatia:0,man:true,sem:novaLinha()});return disc.get(n);};
+  const totSem=semanas.map(()=>0);
+  const ass=new Map();
+  const getA=(m,s,dn)=>{const k=m+'§'+s;if(!ass.has(k))ass.set(k,{k,materia:m,subtema:s,disc:dn,log:[]});return ass.get(k);};
+  for(const x of L){
+    const q=porId.get(x.qid);
+    const m=((q?q.materia:x.materia)||'—').trim()||'—',s=((q?q.subtema:x.subtema)||'—').trim()||'—';
+    const dn=disciplinaDaMateria(m,s),ok=okDe(x),i=idxSem(x.ts);
+    let ined=false;
+    if(!vistoQ.has(x.qid)){vistoQ.add(x.qid);const antes=q?Math.max(0,(q.acertos||0)+(q.erros||0)-nLog.get(x.qid)):0;ined=antes===0;}
+    if(ok!==null)getA(m,s,dn).log.push({ok,ts:x.ts});
+    if(i<0)continue;
+    const c=getD(dn).sem[i];c.n++;totSem[i]++;
+    if(ok!==null){c.nv++;c.ok+=ok;if(ined){c.in++;c.inOk+=ok;}}
+  }
+  // assuntos: histórico inteiro pelos contadores (inclui respostas de antes do registro)
+  const cont=new Map();
+  questions.forEach(q=>{const k=chaveAssunto(q);const o=cont.get(k)||{ac:0,er:0};o.ac+=q.acertos||0;o.er+=q.erros||0;cont.set(k,o);});
+  const iniFech=semanas[SEM_N].ini;                      // início da semana atual
+  const corte2=iniFech-14*86400000,corte6=iniFech-42*86400000;
+  const pct=a=>a.length?a.reduce((t,y)=>t+y.ok,0)/a.length:null;
+  const ativos=k=>{const d=EDITAL.find(e=>e.n===ass.get(k).disc);return !!d&&!d.man;};
+  const falsoResolvido=[],piorou=[],melhorou=[];
+  ass.forEach((a,k)=>{
+    if(!ativos(k))return;
+    const c=cont.get(k)||{ac:0,er:0},tot=c.ac+c.er,longo=tot?c.ac/tot:null;
+    const ult=a.log.slice(-10),rec=pct(ult);
+    if(tot>=15&&ult.length>=8&&rec>=0.7&&longo!==null&&longo<=0.55)falsoResolvido.push({k,a,rec,longo,tot});
+    const B=a.log.filter(y=>y.ts>=corte2&&y.ts<iniFech),A=a.log.filter(y=>y.ts>=corte6&&y.ts<corte2);
+    if(A.length>=SEM_MIN_ASSUNTO&&B.length>=SEM_MIN_ASSUNTO){
+      const d=pct(B)-pct(A);
+      if(d<=-0.2)piorou.push({k,a,antes:pct(A),agora:pct(B),nA:A.length,nB:B.length});
+      if(d>=0.2)melhorou.push({k,a,antes:pct(A),agora:pct(B),nA:A.length,nB:B.length});
+    }
+  });
+  falsoResolvido.sort((x,y)=>(x.longo-x.rec)-(y.longo-y.rec));
+  piorou.sort((x,y)=>(x.agora-x.antes)-(y.agora-y.antes));
+  melhorou.sort((x,y)=>(y.agora-y.antes)-(x.agora-x.antes));
+  // pedem teoria: leeches ativos, por assunto
+  const leech=new Map();
+  questions.forEach(q=>{
+    if(q.suspensa||materiaPausada(q)||!ehLeech(q))return;
+    const dn=disciplinaDaMateria(q.materia,q.subtema),d=EDITAL.find(e=>e.n===dn);if(!d||d.man)return;
+    const k=chaveAssunto(q);const o=leech.get(k)||{k,materia:(q.materia||'').trim(),subtema:(q.subtema||'').trim(),disc:dn,n:0};o.n++;leech.set(k,o);
+  });
+  const teoria=[...leech.values()].filter(o=>o.n>=2).sort((x,y)=>y.n*pesoDaMateria(y.materia,y.subtema)-x.n*pesoDaMateria(x.materia,x.subtema)).slice(0,6);
+  // nunca vistos: assuntos com questão de banca ativa e nenhuma resposta
+  const vistos=new Set();
+  questions.forEach(q=>{if((q.acertos||0)||(q.erros||0)||(q.reps||0))vistos.add(chaveAssunto(q));});
+  ass.forEach((_,k)=>vistos.add(k));
+  const nunca=new Map();
+  questions.forEach(q=>{
+    if(q.fonte!=='tec'||q.suspensa||materiaPausada(q))return;
+    const k=chaveAssunto(q);if(vistos.has(k))return;
+    const dn=disciplinaDaMateria(q.materia,q.subtema),d=EDITAL.find(e=>e.n===dn);if(!d||d.man)return;
+    const o=nunca.get(k)||{k,materia:(q.materia||'').trim(),subtema:(q.subtema||'').trim(),disc:dn,n:0};o.n++;nunca.set(k,o);
+  });
+  const nuncaLista=[...nunca.values()].sort((x,y)=>y.n*pesoDaMateria(y.materia,y.subtema)-x.n*pesoDaMateria(x.materia,x.subtema));
+  const nuncaPorDisc=new Map();nuncaLista.forEach(o=>nuncaPorDisc.set(o.disc,(nuncaPorDisc.get(o.disc)||0)+1));
+  // matérias do programa pausadas à mão
+  const pausadasPrograma=[...materiasPausadas()].filter(m=>{const d=entradaEdital(m,'');return d&&!d.man&&!d.todas&&d.pts>=8;});
+  return{semanas,disc:[...disc.values()],totSem,falsoResolvido,piorou,melhorou,teoria,nuncaLista,nuncaPorDisc,pausadasPrograma,somaPts,temLog:L.length>0};
+}
+
+// ---------- decisões ----------
+function semDecisoesHist(){return semLer('questia_decisoes',[]);}
+function semCandidatas(R){
+  const aj=semAjustes(),out=[];
+  if(!aj.memoriaLonga&&R.falsoResolvido.length){
+    const ex=R.falsoResolvido.slice(0,3).map(o=>o.a.subtema).join(', ');
+    out.push({id:'memoria_longa',titulo:'Ligar a memória longa do erro?',
+      porque:`${R.falsoResolvido.length} assunto${R.falsoResolvido.length>1?'s parecem resolvidos':' parece resolvido'} pelas últimas respostas, mas o histórico é fraco (ex.: ${ex}). Hoje o site olha só as 10 últimas respostas de cada assunto e esquece o resto.`,
+      efeito:'O erro do assunto passa a misturar as 10 últimas respostas (60%) com o histórico inteiro (40%). E 3 acertos no mesmo dia não contam mais como “assunto recuperado”: precisam estar em pelo menos 2 dias diferentes.',
+      aplicar(){const a=semAjustes();a.memoriaLonga={desde:today()};semGravarAjustes(a);semanaEvento('Memória longa do erro ligada');}});
+  }
+  R.pausadasPrograma.forEach(m=>{
+    const d=entradaEdital(m,'');
+    out.push({id:'despausar_'+m,titulo:`Despausar ${m}?`,
+      porque:`Está pausada por você, mas vale ${d.pts} pontos no perfil ativo (${d.n}). Pausada, ela fica com zero questões por dia.`,
+      efeito:'A matéria volta à fila com o peso do perfil. Nada é reagendado.',
+      aplicar(){reativarMateriaPausada(m);semanaEvento('Matéria despausada: '+m);}});
+  });
+  const cob=aj.cobertura||{};
+  R.disc.filter(d=>!d.man&&d.fatia>=0.06&&(R.nuncaPorDisc.get(d.nome)||0)>=5&&!(cob[d.nome]&&cob[d.nome].ate>=today()))
+    .sort((a,b)=>(R.nuncaPorDisc.get(b.nome)||0)*b.fatia-(R.nuncaPorDisc.get(a.nome)||0)*a.fatia)
+    .forEach(d=>{
+      const n=R.nuncaPorDisc.get(d.nome),ex=R.nuncaLista.filter(o=>o.disc===d.nome).slice(0,4).map(o=>o.subtema).join(', ');
+      out.push({id:'cobertura_'+d.nome,titulo:`Abrir mais assuntos novos em ${d.nome} nas próximas 2 semanas?`,
+        porque:`${n} assuntos com questões de banca ainda nunca apareceram para você (ex.: ${ex}).`,
+        efeito:'Por 14 dias, 1 a cada 2 inéditas dessa disciplina vem de assunto nunca visto (o normal é 1 a cada 3). Depois volta sozinho.',
+        aplicar(){const a=semAjustes();a.cobertura=a.cobertura||{};const f=new Date();f.setDate(f.getDate()+14);a.cobertura[d.nome]={ate:ymd(f),desde:today()};semGravarAjustes(a);semanaEvento('Mais assuntos novos por 14 dias: '+d.nome);}});
+    });
+  const aT=aj.teoria;
+  if(R.teoria.length&&!(aT&&aT.semana===semId())){
+    const itens=R.teoria.slice(0,3).map(o=>o.subtema);
+    out.push({id:'teoria',titulo:`Teoria da semana: ${itens.join(', ')}?`,
+      porque:`São os assuntos com mais questões que você já errou 3 vezes ou mais (${R.teoria.slice(0,3).map(o=>o.n).join(', ')} questões). Repetir questão aí rende pouco: falta a regra.`,
+      efeito:'O aviso aparece no topo da tela Estudar até sábado, para você ler a teoria desses assuntos antes das questões.',
+      aplicar(){const a=semAjustes();a.teoria={semana:semId(),itens};semGravarAjustes(a);semanaEvento('Teoria da semana: '+itens.join(', '));}});
+  }
+  return out;
+}
+function semDecisaoDaSemana(R){
+  const hist=semDecisoesHist(),sid=semId();
+  const respondida=hist.find(h=>h.semana===sid);
+  const recusadaRecente=id=>hist.some(h=>h.id===id&&h.resposta==='nao'&&(new Date(sid)-new Date(h.semana))<28*86400000);
+  const cands=semCandidatas(R).filter(c=>!recusadaRecente(c.id));
+  return{respondida,atual:respondida?null:cands[0]||null,fila:respondida?cands:cands.slice(1)};
+}
+let SEM_ULTIMO=null;
+function semanaResponder(resp){
+  const R=SEM_ULTIMO;if(!R)return;
+  const {atual}=semDecisaoDaSemana(R);if(!atual)return;
+  if(resp==='sim'){try{atual.aplicar();}catch(e){notify('Não foi possível aplicar: '+e.message,'err');return;}}
+  const hist=semDecisoesHist();hist.push({semana:semId(),id:atual.id,titulo:atual.titulo,resposta:resp,dia:today()});
+  semGravar('questia_decisoes',hist.slice(-100));
+  notify(resp==='sim'?'✓ Aplicado. Vale a partir da próxima montagem da fila.':'Anotado. Esta sugestão volta só daqui a 4 semanas.','ok');
+  semanaBadge();semanaAvisoTeoria();renderSemana();
+}
+function semanaDesfazer(tipo,chave){
+  const a=semAjustes();
+  if(tipo==='memoria'){delete a.memoriaLonga;semanaEvento('Memória longa do erro desligada');}
+  if(tipo==='cobertura'&&a.cobertura){delete a.cobertura[chave];semanaEvento('Fim do reforço de assuntos novos: '+chave);}
+  if(tipo==='teoria'){delete a.teoria;}
+  semGravarAjustes(a);notify('Desfeito.','ok');renderSemana();
+}
+
+// ---------- leitura do estrategista (Claude) ----------
+function semResumoParaIA(R,dec){
+  const f=x=>x==null?null:Math.round(x*100);
+  const fech=R.semanas.slice(0,SEM_N);
+  return{
+    perfil:perfilAtivo(),semana_atual_desde:R.semanas[SEM_N].id,
+    disciplinas:R.disc.filter(d=>d.pts>0).map(d=>({nome:d.nome,manutencao:d.man,peso_pct:Math.round(d.fatia*100),
+      semanas:fech.map((s,i)=>({desde:s.id,respostas:d.sem[i].n,acerto_pct:d.sem[i].nv?f(d.sem[i].ok/d.sem[i].nv):null,ineditas:d.sem[i].in,acerto_ineditas_pct:d.sem[i].in?f(d.sem[i].inOk/d.sem[i].in):null}))})),
+    total_respostas_por_semana:R.totSem.slice(0,SEM_N),
+    parece_resolvido_mas_historico_fraco:R.falsoResolvido.slice(0,5).map(o=>({assunto:o.a.subtema,disciplina:o.a.disc,ultimas10_pct:f(o.rec),historico_pct:f(o.longo),respostas:o.tot})),
+    piorou:R.piorou.slice(0,5).map(o=>({assunto:o.a.subtema,disciplina:o.a.disc,antes_pct:f(o.antes),ultimas2sem_pct:f(o.agora)})),
+    melhorou:R.melhorou.slice(0,5).map(o=>({assunto:o.a.subtema,disciplina:o.a.disc,antes_pct:f(o.antes),ultimas2sem_pct:f(o.agora)})),
+    pedem_teoria:R.teoria.map(o=>({assunto:o.subtema,disciplina:o.disc,questoes_com_3_erros:o.n})),
+    nunca_vistos_por_disciplina:Object.fromEntries(R.nuncaPorDisc),
+    materias_do_programa_pausadas:R.pausadasPrograma,
+    eventos_de_regra:semEventos().filter(e=>e.dia>=R.semanas[0].id),
+    decisao_proposta:dec&&dec.atual?dec.atual.titulo:null
+  };
+}
+async function semanaLeituraIA(forcar){
+  const R=SEM_ULTIMO,el=document.getElementById('semana-ia');if(!R||!el)return;
+  const sid=semId(),cache=semLer('questia_semana_leitura',{});
+  if(!forcar&&cache[sid]){el.innerHTML=semIaHtml(cache[sid]);return;}
+  const temAcesso=(typeof getChaveDireta==='function'&&getChaveDireta())||(typeof getSenhaServidor==='function'&&getSenhaServidor());
+  if(!temAcesso){el.innerHTML='<div class="sem-muted">Para a leitura do estrategista, grave a senha do servidor no painel 🔑 do topo.</div>';return;}
+  el.innerHTML='<div class="sem-muted">Escrevendo a leitura da semana…</div>';
+  const dados=semResumoParaIA(R,semDecisaoDaSemana(R));
+  const system='Você é um estrategista de concursos fiscais que acompanha o Anderson toda semana. Escreva em português do Brasil, frases curtas, sem jargão e sem títulos. No máximo 6 linhas, em 2 parágrafos curtos: (1) o que os números mostram de mais importante na semana fechada e na tendência; (2) o que fazer nesta semana, em 2 ou 3 ações concretas. Use SOMENTE os números do JSON; não invente dados, notas de corte nem datas de prova. Se houver poucas respostas, diga isso. Não repita a decisão proposta, ela já aparece na tela. Lembre que o acerto em questões já vistas no TEC pode estar inflado; o acerto em inéditas é o mais confiável.';
+  try{
+    const res=await chamarClaude({model:getModelo(),max_tokens:700,system,messages:[{role:'user',content:JSON.stringify(dados)}]});
+    const j=await res.json();
+    if(!res.ok)throw new Error((j&&j.error&&j.error.message)||('HTTP '+res.status));
+    const txt=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
+    if(!txt)throw new Error('resposta vazia');
+    cache[sid]={txt,em:new Date().toISOString()};
+    const ks=Object.keys(cache).sort();while(ks.length>12)delete cache[ks.shift()];
+    semGravar('questia_semana_leitura',cache);
+    el.innerHTML=semIaHtml(cache[sid]);
+  }catch(e){el.innerHTML=`<div class="sem-muted">Não foi possível gerar a leitura agora (${esc(e.message||e)}). <button class="btn btn-outline btn-sm" onclick="semanaLeituraIA(true)">Tentar de novo</button></div>`;}
+}
+function semIaHtml(c){
+  return `<div style="white-space:pre-wrap;line-height:1.6;font-size:13.5px">${esc(c.txt)}</div><div class="sem-muted" style="margin-top:8px">Escrita em ${esc(new Date(c.em).toLocaleString('pt-BR'))} · <button class="btn btn-outline btn-sm" onclick="semanaLeituraIA(true)">Refazer</button></div>`;
+}
+
+// ---------- tela ----------
+function semCor(p){return p==null?'var(--muted)':p<0.5?'var(--accent)':p<0.75?'var(--yellow)':'var(--green)';}
+function semPct(p){return p==null?'—':Math.round(p*100)+'%';}
+function semAss(o){return `<b>${esc(o.subtema||o.a&&o.a.subtema||'—')}</b> <span class="sem-muted">· ${esc(o.disc||o.a&&o.a.disc||'')}</span>`;}
+async function renderSemana(){
+  const el=document.getElementById('semana-corpo');if(!el)return;
+  el.innerHTML='<div class="sem-muted">Calculando…</div>';
+  let R;
+  try{R=await semanaCalcular();}catch(e){el.innerHTML='<div class="sem-muted">Erro ao calcular: '+esc(e.message||e)+'</div>';return;}
+  SEM_ULTIMO=R;
+  if(!R.temLog){el.innerHTML='<div class="card" style="padding:16px">Ainda não há respostas registradas neste aparelho.</div>';return;}
+  const dec=semDecisaoDaSemana(R),aj=semAjustes(),ev=semEventos();
+  const fech=R.semanas.slice(0,SEM_N),atual=R.semanas[SEM_N];
+  const evDaSem=s=>ev.filter(e=>{const t=new Date(e.dia+'T12:00:00').getTime();return t>=s.ini&&t<s.fim;});
+  const cab=R.semanas.map(s=>{const e=evDaSem(s);return `<th title="${esc(e.map(x=>semFmt(x.dia)+': '+x.txt).join('\n'))}">${s.atual?'atual':semFmt(s.id)}${e.length?' <span style="color:var(--accent2)">⚑</span>':''}</th>`;}).join('');
+  const linhas=R.disc.filter(d=>d.pts>0||d.sem.some(c=>c.n)).sort((a,b)=>(a.man-b.man)||(b.pts-a.pts)).map(d=>{
+    const cel=d.sem.map((c,i)=>{const p=c.nv?c.ok/c.nv:null;
+      return `<td title="${c.n} respostas · acerto ${semPct(p)} · inéditas ${c.in?semPct(c.inOk/c.in)+' em '+c.in:'—'}" style="${R.semanas[i].atual?'opacity:.7':''}"><span style="color:${semCor(p)};font-weight:700">${semPct(p)}</span> <small class="sem-muted">${c.n||''}</small></td>`;}).join('');
+    const n2=d.sem[SEM_N-2].n+d.sem[SEM_N-1].n,t2=R.totSem[SEM_N-2]+R.totSem[SEM_N-1];
+    const vol=t2?n2/t2:null;
+    const in4=d.sem.slice(SEM_N-4,SEM_N).reduce((o,c)=>({n:o.n+c.in,ok:o.ok+c.inOk}),{n:0,ok:0});
+    const alerta=!d.man&&vol!==null&&t2>=40&&d.fatia>=0.05&&vol<d.fatia*0.5;
+    return `<tr><td>${d.man?'🔧 ':''}${esc(d.nome)}</td><td>${Math.round(d.fatia*100)}%</td><td class="${alerta?'ruim':''}" title="fatia das respostas nas 2 últimas semanas fechadas">${vol==null?'—':Math.round(vol*100)+'%'}${alerta?' ⚠️':''}</td><td title="${in4.n} inéditas nas 4 últimas semanas">${in4.n?`<span style="color:${semCor(in4.ok/in4.n)};font-weight:700">${semPct(in4.ok/in4.n)}</span> <small class="sem-muted">${in4.n}</small>`:'—'}</td>${cel}</tr>`;
+  }).join('');
+  const ativos=[];
+  if(aj.memoriaLonga)ativos.push(`Memória longa do erro (desde ${semFmt(aj.memoriaLonga.desde)}) <button class="btn btn-outline btn-sm" onclick="semanaDesfazer('memoria')">desligar</button>`);
+  Object.entries(aj.cobertura||{}).filter(([,v])=>v.ate>=today()).forEach(([k,v])=>ativos.push(`Mais assuntos novos em ${esc(k)} até ${semFmt(v.ate)} <button class="btn btn-outline btn-sm" onclick="semanaDesfazer('cobertura',${JSON.stringify(k).replace(/"/g,'&quot;')})">encerrar</button>`));
+  if(aj.teoria&&aj.teoria.semana===semId())ativos.push(`Teoria da semana: ${esc(aj.teoria.itens.join(', '))} <button class="btn btn-outline btn-sm" onclick="semanaDesfazer('teoria')">tirar aviso</button>`);
+  const bloco=(tit,itens,fmt,vazio)=>`<div class="card sem-card"><div class="sem-h">${tit}</div>${itens.length?'<ul class="sem-ul">'+itens.map(o=>'<li>'+fmt(o)+'</li>').join('')+'</ul>':`<div class="sem-muted">${vazio}</div>`}</div>`;
+  const decHtml=dec.atual?`
+    <div class="card sem-card sem-dec">
+      <div class="sem-h">✅ Decisão da semana</div>
+      <div style="font-size:15px;font-weight:700;margin:4px 0 8px">${esc(dec.atual.titulo)}</div>
+      <div style="font-size:13px;line-height:1.55"><b>Por quê:</b> ${esc(dec.atual.porque)}</div>
+      <div style="font-size:13px;line-height:1.55;margin-top:4px"><b>O que muda:</b> ${esc(dec.atual.efeito)}</div>
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary btn-sm" onclick="semanaResponder('sim')">Sim, aplicar</button><button class="btn btn-outline btn-sm" onclick="semanaResponder('nao')">Não</button></div>
+    </div>`:`
+    <div class="card sem-card sem-dec">
+      <div class="sem-h">✅ Decisão da semana</div>
+      <div style="font-size:13px">${dec.respondida?`Respondida em ${semFmt(dec.respondida.dia)}: <b>${esc(dec.respondida.titulo)}</b> → ${dec.respondida.resposta==='sim'?'aplicada':'recusada'}. A próxima vem no domingo.`:'Nada a decidir esta semana: nenhuma sugestão passou nos critérios. Só estudar.'}</div>
+    </div>`;
+  el.innerHTML=`
+    <div class="sem-grid">
+      ${decHtml}
+      <div class="card sem-card"><div class="sem-h">🧠 Leitura do estrategista</div><div id="semana-ia"></div></div>
+    </div>
+    ${ativos.length?`<div class="card sem-card"><div class="sem-h">⚙️ Ajustes ligados por decisão</div><ul class="sem-ul">${ativos.map(a=>'<li>'+a+'</li>').join('')}</ul></div>`:''}
+    <div class="card sem-card">
+      <div class="sem-h">📈 Placar por disciplina (acerto e nº de respostas por semana, domingo a sábado)</div>
+      <div style="overflow-x:auto"><table class="lupa-tab sem-tab"><thead><tr><th>Disciplina</th><th title="fatia do peso no perfil">Peso</th><th title="fatia das suas respostas nas 2 últimas semanas fechadas">Volume</th><th title="acerto na 1ª resposta a questões nunca respondidas, 4 últimas semanas">Inéditas</th>${cab}</tr></thead><tbody>${linhas}</tbody></table></div>
+      <div class="sem-muted" style="margin-top:8px">Acerto pela alternativa clicada (sem clique, vale a nota). ⚑ = semana em que alguma regra mudou (passe o mouse). ⚠️ = volume abaixo da metade do peso. A coluna “atual” ainda está em andamento.</div>
+    </div>
+    <div class="sem-grid">
+      ${bloco('🎭 Parece resolvido, mas o histórico é fraco',R.falsoResolvido.slice(0,6),o=>`${semAss(o)} — últimas 10: <b>${semPct(o.rec)}</b> · histórico: <b>${semPct(o.longo)}</b> em ${o.tot}`,'Nenhum assunto nessa situação.')}
+      ${bloco('📘 Pedem teoria (questões com 3+ erros)',R.teoria,o=>`${semAss(o)} — ${o.n} questões`,'Nenhum assunto com 2 ou mais questões nessa situação.')}
+      ${bloco('▼ Pioraram (2 últimas semanas × 4 anteriores)',R.piorou.slice(0,6),o=>`${semAss(o)} — ${semPct(o.antes)} → <b>${semPct(o.agora)}</b>`,'Nenhuma queda de 20 pontos ou mais.')}
+      ${bloco('▲ Melhoraram',R.melhorou.slice(0,6),o=>`${semAss(o)} — ${semPct(o.antes)} → <b>${semPct(o.agora)}</b>`,'Nenhuma alta de 20 pontos ou mais.')}
+      ${bloco('🆕 Nunca vistos com mais peso',R.nuncaLista.slice(0,8),o=>`${semAss(o)} — ${o.n} questões de banca`,'Você já viu todos os assuntos com questão de banca.')}
+    </div>
+    ${dec.fila.length?`<div class="card sem-card"><div class="sem-h">🗂️ Na fila para as próximas semanas</div><ul class="sem-ul">${dec.fila.map(c=>'<li>'+esc(c.titulo)+'</li>').join('')}</ul></div>`:''}
+    <div class="sem-muted" style="margin:10px 2px 24px">Os números vêm do registro de respostas deste aparelho. Computador e celular não se somam.</div>`;
+  semanaLeituraIA(false);
+}
+
+// ---------- avisos fora da tela ----------
+function semanaBadge(){
+  const b=document.getElementById('semana-badge');if(!b)return;
+  const respondida=semDecisoesHist().some(h=>h.semana===semId());
+  b.style.display=respondida?'none':'inline';
+}
+function semanaAvisoTeoria(){
+  const pg=document.querySelector('#page-estudar .page-body');if(!pg)return;
+  let el=document.getElementById('semana-teoria');
+  const t=semAjustes().teoria;
+  if(!t||t.semana!==semId()||!t.itens||!t.itens.length){if(el)el.remove();return;}
+  if(!el){el=document.createElement('div');el.id='semana-teoria';pg.insertBefore(el,pg.firstChild);}
+  el.innerHTML=`<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:4px solid var(--accent2);font-size:13px">📘 <b>Teoria da semana:</b> ${esc(t.itens.join(' · '))}. Leia a regra desses assuntos antes de resolver as questões deles.</div>`;
+}
+(function(){
+  const st=document.createElement('style');
+  st.textContent=`.sem-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:14px}
+.sem-card{padding:14px 16px;margin-bottom:14px}.sem-grid .sem-card{margin-bottom:0}
+.sem-h{font-weight:700;font-size:13.5px;margin-bottom:6px}
+.sem-dec{border-left:4px solid var(--green)}
+.sem-ul{margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
+.sem-muted{color:var(--muted);font-size:12px}
+.sem-tab td,.sem-tab th{white-space:nowrap;font-size:12px}`;
+  document.head.appendChild(st);
+  try{semanaBadge();semanaAvisoTeoria();}catch(e){}
+})();

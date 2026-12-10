@@ -1362,7 +1362,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;',
 function semMarcadorImg(s){return String(s||'').replace(/\[\[IMG:[^\]]*\]\]/g,'[imagem]').replace(/\[\[IMG-URL:[^\]]*\]\]/gi,'[imagem]').replace(/\[\[IMAGEM N[ÃA]O IMPORTADA\]\]/gi,'[imagem]');}
 
 // NAV
-function nav(page){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));document.getElementById('page-'+page).classList.add('active');['gerar','banco','estudar','resumos','revisao','stats','meta','backup','ranking','dashboard','lupa','leiseca'].forEach((p,i)=>{if(p===page)document.querySelectorAll('.nav-item')[i].classList.add('active');});if(page==='lupa'&&typeof renderLupa==='function'){const ss=document.getElementById('lupa-sessao');if(ss)ss.style.display='none';const pp=document.getElementById('lupa-painel');if(pp)pp.style.display='block';renderLupa();}if(page==='leiseca'&&typeof renderLeiSeca==='function')renderLeiSeca();if(page==='banco')renderBanco();if(page==='estudar')initStudy();if(page==='resumos')renderResumos();if(page==='revisao'){loadCards();document.getElementById('rev-meta-input').value=cfgRev().meta;document.getElementById('rev-erros-input').value=cfgRev().minErros;renderRevisao();}if(page==='stats'){
+function nav(page){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));document.getElementById('page-'+page).classList.add('active');['gerar','banco','estudar','resumos','revisao','stats','meta','backup','ranking','dashboard','semana','lupa','leiseca'].forEach((p,i)=>{if(p===page)document.querySelectorAll('.nav-item')[i].classList.add('active');});if(page==='lupa'&&typeof renderLupa==='function'){const ss=document.getElementById('lupa-sessao');if(ss)ss.style.display='none';const pp=document.getElementById('lupa-painel');if(pp)pp.style.display='block';renderLupa();}if(page==='leiseca'&&typeof renderLeiSeca==='function')renderLeiSeca();if(page==='banco')renderBanco();if(page==='estudar')initStudy();if(page==='resumos')renderResumos();if(page==='revisao'){loadCards();document.getElementById('rev-meta-input').value=cfgRev().meta;document.getElementById('rev-erros-input').value=cfgRev().minErros;renderRevisao();}if(page==='stats'){
     renderStats();renderSchedCard();
     // Inicializar datas se ainda não definidas
     const toEl=document.getElementById('hist-to');
@@ -1373,7 +1373,7 @@ function nav(page){document.querySelectorAll('.page').forEach(p=>p.classList.rem
       fromEl.value=today();
       renderHistChart();
     } else { renderHistChart(); }
-  }if(page==='meta')renderMeta();if(page==='backup'){renderBackupInfo();renderStatusLotePratica();}if(page==='ranking')renderRanking();if(page==='dashboard')renderDashboard();updateSidebar();}
+  }if(page==='meta')renderMeta();if(page==='backup'){renderBackupInfo();renderStatusLotePratica();}if(page==='ranking')renderRanking();if(page==='dashboard')renderDashboard();if(page==='semana'&&typeof renderSemana==='function')renderSemana();updateSidebar();}
 function updateSidebar(){document.getElementById('sb-total').textContent=questions.length;const due=questions.filter(isDue).length;const b=document.getElementById('due-badge');if(due>0){b.style.display='inline';b.textContent=due;}else b.style.display='none';}
 
 // FONTE
@@ -1836,6 +1836,18 @@ const ASSUNTO_RECUP_N=4, ASSUNTO_RECUP_OK=3;
 // melhorar num assunto passa a baixar a prioridade dele. Abaixo de ERRO_RECENTE_MIN respostas
 // no registro, vale o histórico acumulado (como antes).
 const ERRO_RECENTE_N=10, ERRO_RECENTE_MIN=5;
+// 10/12 (Sua semana): ajustes ligados por decisão semanal (js/semana.js), todos desligados por padrão.
+//  - memoriaLonga: o erro do assunto mistura as 10 últimas (60%) com o histórico inteiro (40%), e
+//    "recuperado" passa a exigir que as 4 últimas respostas estejam em pelo menos 2 dias diferentes.
+//  - cobertura[disciplina].ate: até essa data, 1 a cada 2 inéditas da disciplina vem de assunto
+//    nunca visto (o normal é 1 a cada 3).
+function ajustesQuestia(){try{return JSON.parse(localStorage.getItem('questia_ajustes')||'{}')||{};}catch(e){return{};}}
+function memoriaLongaAtiva(){return !!ajustesQuestia().memoriaLonga;}
+const MEMORIA_LONGA_RECENTE=0.6;
+function coberturaCadaDe(disc){
+  const c=(ajustesQuestia().cobertura||{})[disc];
+  return c&&c.ate&&c.ate>=today()?2:COBERTURA_CADA;
+}
 // 2º erro (ou mais) e a última resposta foi erro → fora da revisão. Quantitativas já têm a regra delas.
 function erroRepetidoSai(q){return ERRO_CONDICIONAL&&!ehQuant(q)&&(q.erros||0)>=2&&ultimaFoiErro(q);}
 // Situação da questão cuja última resposta foi erro: 'pendente' | 'dispensada' | 'volta' (ou null).
@@ -1892,7 +1904,7 @@ async function carregarHistResp(){
   const estadoErro=new Map();
   // 30/11: por assunto — últimas respostas (erro recente e "recuperado"), respostas de hoje e
   // assuntos já vistos alguma vez (para a cobertura de assuntos novos nas inéditas).
-  const ultimasPorAssunto=new Map(),hojePorAssunto=new Map(),assuntosVistos=new Set();
+  const ultimasPorAssunto=new Map(),ultimosDiasPorAssunto=new Map(),hojePorAssunto=new Map(),assuntosVistos=new Set();
   const iniHoje=new Date(today()+'T00:00:00').getTime();
   for(const r of L){
     const q=porId.get(r.qid);
@@ -1900,10 +1912,12 @@ async function carregarHistResp(){
     assuntosVistos.add(k);
     if(!ultimasPorAssunto.has(k))ultimasPorAssunto.set(k,[]);
     const u=ultimasPorAssunto.get(k);u.push(r.nota);if(u.length>ERRO_RECENTE_N)u.shift();
+    if(!ultimosDiasPorAssunto.has(k))ultimosDiasPorAssunto.set(k,[]);
+    const ud=ultimosDiasPorAssunto.get(k);ud.push(r.dia||ymd(new Date(r.ts)));if(ud.length>ERRO_RECENTE_N)ud.shift();
     if(r.ts>=iniHoje)hojePorAssunto.set(k,(hojePorAssunto.get(k)||0)+1);
   }
   questions.forEach(q=>{if((q.acertos||0)||(q.erros||0)||(q.reps||0))assuntosVistos.add(chaveAssunto(q));});
-  histResp={ultimaNota,ultimoTs,primeiroTs,dividas,estadoErro,ultimasPorAssunto,hojePorAssunto,assuntosVistos};   // já disponível para ultimaFoiErro() abaixo
+  histResp={ultimaNota,ultimoTs,primeiroTs,dividas,estadoErro,ultimasPorAssunto,ultimosDiasPorAssunto,hojePorAssunto,assuntosVistos};   // já disponível para ultimaFoiErro() abaixo
   if(ERRO_CONDICIONAL){
     // Situação de cada questão cuja ÚLTIMA resposta foi erro: olha as próximas
     // IRMAS_POR_ERRO respostas a OUTRAS questões do mesmo assunto depois do erro.
@@ -1966,7 +1980,13 @@ async function carregarHistResp(){
 function assuntoRecuperado(k){
   const u=histResp&&histResp.ultimasPorAssunto&&histResp.ultimasPorAssunto.get(k);
   if(!u||u.length<ASSUNTO_RECUP_N)return false;
-  return u.slice(-ASSUNTO_RECUP_N).filter(n=>n>0).length>=ASSUNTO_RECUP_OK;
+  if(u.slice(-ASSUNTO_RECUP_N).filter(n=>n>0).length<ASSUNTO_RECUP_OK)return false;
+  // memória longa (10/12): 3 acertos no mesmo dia não contam como recuperação
+  if(memoriaLongaAtiva()){
+    const ud=histResp.ultimosDiasPorAssunto&&histResp.ultimosDiasPorAssunto.get(k);
+    if(!ud||new Set(ud.slice(-ASSUNTO_RECUP_N)).size<2)return false;
+  }
+  return true;
 }
 function filtroSessao(q){
   const fm=estudarFiltroMateria(),fs=estudarFiltroSubtema();
@@ -2063,7 +2083,8 @@ function metaDaDisciplina(disc,ac,er){
 // COBERTURA_CADA inéditas vem de um assunto que você nunca viu (a melhor questão de cada um,
 // na ordem do score — o mapa de provas fiscais da FCC puxa os mais cobrados para a frente).
 const COBERTURA_CADA=3;
-function intercalarNuncaVistos(lista){
+function intercalarNuncaVistos(lista,disc){
+  const CADA=disc?coberturaCadaDe(disc):COBERTURA_CADA;
   const vistos=histResp&&histResp.assuntosVistos;if(!vistos||!lista.length)return lista;
   const nunca=[],ks=new Set();
   for(const q of lista){const k=chaveAssunto(q);if(!vistos.has(k)&&!ks.has(k)){ks.add(k);nunca.push(q);}}
@@ -2071,7 +2092,7 @@ function intercalarNuncaVistos(lista){
   const idsN=new Set(nunca.map(q=>q.id)),resto=lista.filter(q=>!idsN.has(q.id));
   const out=[];let i=0,j=0;
   while(i<resto.length||j<nunca.length){
-    if(out.length%COBERTURA_CADA===COBERTURA_CADA-1&&j<nunca.length)out.push(nunca[j++]);
+    if(out.length%CADA===CADA-1&&j<nunca.length)out.push(nunca[j++]);
     else if(i<resto.length)out.push(resto[i++]);
     else out.push(nunca[j++]);
   }
@@ -2132,7 +2153,7 @@ function ordenarNovasPorDeficit(arr,statsMap,jaNaFila){
   });
   const porDisc=new Map();
   arr.forEach(q=>{const d=disciplinaDaMateria(q.materia,q.subtema);if(!porDisc.has(d))porDisc.set(d,[]);porDisc.get(d).push(q);});
-  const filas=new Map();porDisc.forEach((lista,d)=>filas.set(d,intercalarNuncaVistos(ordenarFila(lista,statsMap,true))));
+  const filas=new Map();porDisc.forEach((lista,d)=>filas.set(d,intercalarNuncaVistos(ordenarFila(lista,statsMap,true),d)));
   const meta={};filas.forEach((_,d)=>meta[d]=metaDaDisciplina(d,ac[d],er[d]));
   if(perfilAtivo()==='sefaz'){const metaTodas={};EDITAL.forEach(d=>metaTodas[d.n]=metaDaDisciplina(d.n,ac[d.n],er[d.n]));migrarContagemNovas(metaTodas);}
   const serv={...lerServidasNovas().porDisc};
@@ -3635,7 +3656,7 @@ function estatisticasPorAssunto(){
     }
     porAssunto.set(k,o);
   });
-  const out=new Map();
+  const out=new Map(),memLonga=memoriaLongaAtiva();
   porAssunto.forEach((o,k)=>{
     const materia=k.split('§')[0];
     const totalMateria=porMateria.get(materia)||0;
@@ -3647,7 +3668,9 @@ function estatisticasPorAssunto(){
     const u=(typeof histResp!=='undefined'&&histResp&&histResp.ultimasPorAssunto)?histResp.ultimasPorAssunto.get(k):null;
     const rec=u&&u.length>=ERRO_RECENTE_MIN?{ac:u.filter(n=>n>0).length,er:u.filter(n=>n===0).length}:null;
     out.set(k,{
-      taxaErro: rec?taxaErroAjustada(rec.ac,rec.er):taxaErroAjustada(o.ac,o.er),
+      // memória longa (10/12): mistura o recente com o histórico inteiro, para um assunto fraco há meses
+      // não parecer resolvido depois de alguns acertos seguidos.
+      taxaErro: rec?(memLonga?MEMORIA_LONGA_RECENTE*taxaErroAjustada(rec.ac,rec.er)+(1-MEMORIA_LONGA_RECENTE)*taxaErroAjustada(o.ac,o.er):taxaErroAjustada(rec.ac,rec.er)):taxaErroAjustada(o.ac,o.er),
       // Sem banca, a fatia é NEUTRA (1 = subtema médio da disciplina), nunca 0.
       // Zero seria a afirmação "a banca nunca cobra isto" — e o que existe é
       // AUSÊNCIA DE EVIDÊNCIA, não evidência de ausência. A diferença não é

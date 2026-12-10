@@ -64,6 +64,7 @@ function perfilTrocar(p){
     :'Voltar ao perfil ISS MANAUS (edital antigo)?\n\nAs matérias pausadas pelo perfil SEFAZ voltam à fila.';
   if(!confirm(txt))return;
   try{localStorage.setItem(CHAVE_PERFIL,p);}catch(e){notify('Não foi possível salvar o perfil','err');return;}
+  try{if(typeof semanaEvento==='function')semanaEvento('Perfil trocado para '+(p==='rfb_at'?'Analista RFB':p==='sefaz'?'pré-edital SEFAZ':'ISS Manaus'));}catch(e){}
   location.reload();
 }
 async function perfilRenderCard(){

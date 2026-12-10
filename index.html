@@ -44,6 +44,7 @@
     <div class="nav-item" onclick="nav('backup')"><span>💾</span> Backup</div>
     <div class="nav-item" onclick="nav('ranking')"><span>🏆</span> Ranking</div>
     <div class="nav-item" onclick="nav('dashboard')"><span>🧭</span> Dashboard</div>
+    <div class="nav-item" onclick="nav('semana')"><span>🗓️</span> Sua semana <span class="nav-badge" id="semana-badge" style="display:none">1</span></div>
     <div class="nav-item" onclick="nav('lupa')"><span>🔬</span> Lupa</div>
     <div class="nav-item" onclick="nav('leiseca')"><span>📖</span> Lei seca</div>
   </nav>
@@ -523,6 +524,13 @@
   </div>
 
   <!-- LEI SECA -->
+  <div class="page" id="page-semana">
+    <div class="page-head">
+      <div><div class="page-title">Sua <em>semana</em></div>
+      <div class="page-sub">Como você foi por disciplina, semana a semana, e uma decisão pronta para aprovar</div></div>
+    </div>
+    <div class="page-body" id="semana-corpo"></div>
+  </div>
   <div class="page" id="page-leiseca">
     <div class="page-head"><div><div class="page-title">📖 <em>Lei seca</em></div><div class="page-sub">Os artigos em que você errou ou marcou Difícil, com o texto da lei na hora. Sem relógio e sem meta: leia quando quiser</div></div></div>
     <div class="page-body"><div id="ls-corpo"></div></div>
@@ -807,6 +815,7 @@
 </div>
 <script src="js/calculadora-revisao.js"></script>
 <script src="js/dashboard.js"></script>
+<script src="js/semana.js"></script>
 
 <script src="js/formulas.js"></script>
 <script>
