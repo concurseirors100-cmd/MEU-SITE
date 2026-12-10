@@ -1848,6 +1848,87 @@ function coberturaCadaDe(disc){
   const c=(ajustesQuestia().cobertura||{})[disc];
   return c&&c.ate&&c.ate>=today()?2:COBERTURA_CADA;
 }
+// ===== CHECK-UP DE ASSUNTO CONSOLIDADO (10/12, pedido do Anderson) =====
+// Vale junto com a memória longa. Assunto recuperado não some do horizonte: depois de
+// CHECKUP_INI dias sem aparecer, entra em teste. São CHECKUP_N respostas diluídas: no máximo 1
+// por dia e 1 a cada CHECKUP_ESPACO dias. Só conta a 1ª resposta de cada dia. Com CHECKUP_OK ou
+// mais certas, o próximo check-up fica para o dobro do intervalo (até CHECKUP_MAX). Com menos,
+// o assunto sai do check-up e volta a ser tratado pelo erro (mais frequência, irmãs).
+// Estado em localStorage.questia_checkup = {ass:{k:{fase,desde,intervalo,inicio}}, hist:[...]}.
+const CHECKUP_INI=14, CHECKUP_MAX=120, CHECKUP_N=4, CHECKUP_OK=3, CHECKUP_ESPACO=3, CHECKUP_MAX_DIA=3;
+let idsCheckupFila=new Set();
+function lerCheckups(){try{const c=JSON.parse(localStorage.getItem('questia_checkup')||'null');return c&&c.ass?c:{ass:{},hist:[]};}catch(e){return{ass:{},hist:[]};}}
+function gravarCheckups(c){c.hist=(c.hist||[]).slice(-200);try{localStorage.setItem('questia_checkup',JSON.stringify(c));}catch(e){}}
+function diasEntre(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/86400000);}
+async function atualizarCheckups(){
+  if(!memoriaLongaAtiva()||!histResp||!idbOk)return null;
+  const C=lerCheckups(),hoje=today(),L=await lerLog();
+  const porId=new Map(questions.map(q=>[q.id,q]));
+  const porAss=new Map();   // k -> [{dia,ok}] só a 1ª resposta de cada dia, em ordem
+  L.slice().sort((a,b)=>a.ts-b.ts).forEach(r=>{
+    const q=porId.get(r.qid);const k=q?chaveAssunto(q):((r.materia||'—')+'§'+(r.subtema||'—'));
+    const dia=r.dia||ymd(new Date(r.ts));
+    const ok=(r.acertouClique===true||r.acertouClique===false)?r.acertouClique:(r.nota>0);
+    if(!porAss.has(k))porAss.set(k,[]);const a=porAss.get(k);
+    if(!a.length||a[a.length-1].dia!==dia)a.push({dia,ok});
+  });
+  const discOk=k=>{const d=entradaEdital(...k.split('§'));return !!d&&!d.man;};
+  histResp.ultimasPorAssunto.forEach((u,k)=>{
+    if(!C.ass[k]&&discOk(k)&&assuntoRecuperado(k))C.ass[k]={fase:'espera',desde:hoje,intervalo:CHECKUP_INI};
+  });
+  Object.keys(C.ass).forEach(k=>{
+    const st=C.ass[k],a=porAss.get(k)||[];
+    if(st.fase==='espera'){
+      if(!assuntoRecuperado(k)){C.hist.push({k,dia:hoje,res:'saiu'});delete C.ass[k];return;}   // errou no caminho: o erro volta a mandar
+      const ult=a.length?a[a.length-1].dia:st.desde,base=ult>st.desde?ult:st.desde;
+      if(diasEntre(base,hoje)>=st.intervalo){st.fase='teste';st.inicio=hoje;}
+    }else if(st.fase==='teste'){
+      const r=a.filter(x=>x.dia>=st.inicio);
+      if(r.length>=CHECKUP_N){
+        const ok=r.slice(0,CHECKUP_N).filter(x=>x.ok).length;
+        if(ok>=CHECKUP_OK){C.hist.push({k,dia:hoje,res:'passou',ok,intervalo:st.intervalo});C.ass[k]={fase:'espera',desde:hoje,intervalo:Math.min(st.intervalo*2,CHECKUP_MAX)};}
+        else{C.hist.push({k,dia:hoje,res:'falhou',ok});delete C.ass[k];}
+      }
+    }
+  });
+  gravarCheckups(C);
+  return C;
+}
+// Na fila pronta: 1 questão de cada assunto em teste que não foi visto nos últimos CHECKUP_ESPACO
+// dias, até CHECKUP_MAX_DIA por dia. Prefere questão nunca respondida (teste de verdade); senão a
+// que está há mais tempo sem aparecer. Entra nas posições 8, 18, 28 e sai a última da fila.
+function inserirCheckups(fila,limitado){
+  idsCheckupFila=new Set();
+  if(!memoriaLongaAtiva()||!histResp)return fila;
+  const C=lerCheckups(),hoje=today();
+  const testes=Object.entries(C.ass).filter(([,st])=>st.fase==='teste')
+    .sort((a,b)=>pesoDaMateria(...b[0].split('§'))-pesoDaMateria(...a[0].split('§')));
+  if(!testes.length)return fila;
+  const out=fila.slice(),na=new Set(out.map(q=>q.id)),fm=estudarFiltroMateria(),fs=estudarFiltroSubtema();
+  let ins=0;
+  for(const [k,st] of testes){
+    if(ins>=CHECKUP_MAX_DIA)break;
+    const ud=histResp.ultimosDiasPorAssunto&&histResp.ultimosDiasPorAssunto.get(k);const ult=ud&&ud[ud.length-1];
+    if(ult&&ult>=st.inicio&&diasEntre(ult,hoje)<CHECKUP_ESPACO)continue;
+    if(out.some(q=>chaveAssunto(q)===k))continue;   // o assunto já vem hoje por conta própria
+    const c=questions.filter(q=>chaveAssunto(q)===k&&!q.suspensa&&!materiaPausada(q)&&!estaPulada(q)&&!ehLeech(q)&&!na.has(q.id)&&!idsIrmaFila.has(q.id)
+      &&(!q.soIrma||ehReformaLivre(q))&&(!fm||(q.materia||'').trim()===fm)&&(!fs||(q.subtema||'').trim()===fs));
+    if(!c.length)continue;
+    const nunca=c.filter(q=>!(q.acertos||0)&&!(q.erros||0)&&!(q.reps||0));
+    const ts=q=>(histResp.ultimoTs&&histResp.ultimoTs.get(q.id))||0;
+    const q=nunca.length?nunca[0]:c.reduce((b,x)=>ts(x)<ts(b)?x:b,c[0]);
+    if(limitado&&out.length)out.pop();
+    out.splice(Math.min(out.length,8+ins*10),0,q);na.add(q.id);idsCheckupFila.add(q.id);ins++;
+  }
+  return out;
+}
+function checkupBadge(q){
+  if(!idsCheckupFila.has(q.id))return;
+  const el=document.getElementById('fc-meta');if(!el)return;
+  const s=document.createElement('span');s.className='var-badge';s.textContent='🩺 check-up do assunto';
+  s.title='Assunto que você já tinha recuperado. Ele volta de tempos em tempos para testar se a regra ficou: 4 respostas espaçadas; com 3 certas, o próximo check-up fica para depois.';
+  el.appendChild(document.createTextNode(' '));el.appendChild(s);
+}
 // 2º erro (ou mais) e a última resposta foi erro → fora da revisão. Quantitativas já têm a regra delas.
 function erroRepetidoSai(q){return ERRO_CONDICIONAL&&!ehQuant(q)&&(q.erros||0)>=2&&ultimaFoiErro(q);}
 // Situação da questão cuja última resposta foi erro: 'pendente' | 'dispensada' | 'volta' (ou null).
@@ -2497,6 +2578,7 @@ async function initStudy(){
   // acerto do escopo vira irmã/variante da mesma regra (nada que já esteja na fila).
   if(typeof perfilLimitarManutencao==='function')fila=await perfilLimitarManutencao(fila,statsMap);
   fila=await limitarPorAssunto(fila,statsMap);
+  if(memoriaLongaAtiva()){await atualizarCheckups();fila=inserirCheckups(fila,restaDia!==null);}   // 10/12
   if(typeof varSubstituir==='function')fila=varSubstituir(fila);
   fila=trocarAdiadas(fila);   // disciplina pulada há menos de PULAR_DISC_HORAS sai da fila, trocada por outra (28/11; troca 07/12)
   dueQueue=fila;
@@ -2554,6 +2636,7 @@ function showCard(){
   const subtemaStr=q.subtema?` · ${q.subtema}`:'';
   document.getElementById('fc-meta').textContent=meta+subtemaStr;
   if(typeof varBadge==='function')varBadge(q);
+  checkupBadge(q);
   renderNotaQuestao(q,false);
   const favBtn=document.getElementById('fc-fav-btn');
   if(favBtn){favBtn.textContent=q.favorita?'★':'☆';favBtn.style.color=q.favorita?'var(--yellow-text)':'var(--muted)';favBtn.title=q.favorita?'Remover dos favoritos':'Favoritar — leve preferência na fila, sem furar o agendamento do SM-2';}

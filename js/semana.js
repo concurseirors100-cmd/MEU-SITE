@@ -128,9 +128,9 @@ function semCandidatas(R){
   const aj=semAjustes(),out=[];
   if(!aj.memoriaLonga&&R.falsoResolvido.length){
     const ex=R.falsoResolvido.slice(0,3).map(o=>o.a.subtema).join(', ');
-    out.push({id:'memoria_longa',titulo:'Ligar a memória longa do erro?',
+    out.push({id:'memoria_longa',titulo:'Ligar a memória longa do erro e o check-up dos assuntos recuperados?',
       porque:`${R.falsoResolvido.length} assunto${R.falsoResolvido.length>1?'s parecem resolvidos':' parece resolvido'} pelas últimas respostas, mas o histórico é fraco (ex.: ${ex}). Hoje o site olha só as 10 últimas respostas de cada assunto e esquece o resto.`,
-      efeito:'O erro do assunto passa a misturar as 10 últimas respostas (60%) com o histórico inteiro (40%). E 3 acertos no mesmo dia não contam mais como “assunto recuperado”: precisam estar em pelo menos 2 dias diferentes.',
+      efeito:'O erro do assunto passa a misturar as 10 últimas respostas (60%) com o histórico inteiro (40%). 3 acertos no mesmo dia não contam mais como “assunto recuperado”: precisam estar em pelo menos 2 dias diferentes. E o assunto recuperado não some: depois de 14 dias sem aparecer, volta em 4 questões espaçadas (🩺 check-up). Com 3 certas, o próximo check-up fica para o dobro do prazo (28, 56… até 120 dias); com menos, o assunto volta a aparecer com mais frequência.',
       aplicar(){const a=semAjustes();a.memoriaLonga={desde:today()};semGravarAjustes(a);semanaEvento('Memória longa do erro ligada');}});
   }
   R.pausadasPrograma.forEach(m=>{
@@ -288,11 +288,26 @@ async function renderSemana(){
       ${bloco('▲ Melhoraram',R.melhorou.slice(0,6),o=>`${semAss(o)} — ${semPct(o.antes)} → <b>${semPct(o.agora)}</b>`,'Nenhuma alta de 20 pontos ou mais.')}
       ${bloco('🆕 Nunca vistos com mais peso',R.nuncaLista.slice(0,8),o=>`${semAss(o)} — ${o.n} questões de banca`,'Você já viu todos os assuntos com questão de banca.')}
     </div>
+    ${semCheckupHtml()}
     ${dec.fila.length?`<div class="card sem-card"><div class="sem-h">🗂️ Na fila para as próximas semanas</div><ul class="sem-ul">${dec.fila.map(c=>'<li>'+esc(c.titulo)+'</li>').join('')}</ul></div>`:''}
     <div class="sem-muted" style="margin:10px 2px 24px">Os números vêm do registro de respostas deste aparelho. Computador e celular não se somam.</div>`;
   semanaLeituraIA(false);
 }
 
+function semCheckupHtml(){
+  if(!semAjustes().memoriaLonga)return'';
+  const C=lerCheckups(),hoje=today(),nome=k=>esc(k.split('§')[1]||k);
+  const teste=Object.entries(C.ass).filter(([,v])=>v.fase==='teste'),espera=Object.entries(C.ass).filter(([,v])=>v.fase==='espera');
+  const ini=semIni(new Date());ini.setDate(ini.getDate()-7);const desde=ymd(ini);
+  const rec=(C.hist||[]).filter(h=>h.dia>=desde&&h.res!=='saiu');
+  const prox=espera.map(([k,v])=>{const f=new Date(v.desde+'T12:00:00');f.setDate(f.getDate()+v.intervalo);return[k,ymd(f)];}).sort((a,b)=>a[1]<b[1]?-1:1);
+  return `<div class="card sem-card"><div class="sem-h">🩺 Check-up dos assuntos recuperados</div>
+    <div style="font-size:13px;line-height:1.7">
+    <b>Em teste agora (${teste.length}):</b> ${teste.map(([k])=>nome(k)).join(', ')||'—'}<br>
+    <b>Aguardando (${espera.length}):</b> ${prox.slice(0,8).map(([k,d])=>nome(k)+' <span class="sem-muted">('+semFmt(d)+')</span>').join(', ')||'—'}${prox.length>8?' …':''}<br>
+    <b>Resultados nas 2 últimas semanas:</b> ${rec.map(h=>nome(h.k)+' '+(h.res==='passou'?'✅ '+h.ok+'/4':'❌ '+h.ok+'/4')).join(', ')||'—'}
+    </div></div>`;
+}
 // ---------- avisos fora da tela ----------
 function semanaBadge(){
   const b=document.getElementById('semana-badge');if(!b)return;
