@@ -1850,12 +1850,12 @@ function coberturaCadaDe(disc){
 }
 // ===== CHECK-UP DE ASSUNTO CONSOLIDADO (10/12, pedido do Anderson) =====
 // Vale junto com a memória longa. Assunto recuperado não some do horizonte: depois de
-// CHECKUP_INI dias sem aparecer, entra em teste. São CHECKUP_N respostas diluídas: no máximo 1
+// CHECKUP_INI dias sem aparecer (45; pedido de 10/12: 14 era pouco para assunto consolidado), entra em teste. São CHECKUP_N respostas diluídas: no máximo 1
 // por dia e 1 a cada CHECKUP_ESPACO dias. Só conta a 1ª resposta de cada dia. Com CHECKUP_OK ou
-// mais certas, o próximo check-up fica para o dobro do intervalo (até CHECKUP_MAX). Com menos,
+// mais certas, o próximo check-up fica para o dobro do intervalo (90, depois 180 = CHECKUP_MAX). Com menos,
 // o assunto sai do check-up e volta a ser tratado pelo erro (mais frequência, irmãs).
 // Estado em localStorage.questia_checkup = {ass:{k:{fase,desde,intervalo,inicio}}, hist:[...]}.
-const CHECKUP_INI=14, CHECKUP_MAX=120, CHECKUP_N=4, CHECKUP_OK=3, CHECKUP_ESPACO=3, CHECKUP_MAX_DIA=3;
+const CHECKUP_INI=45, CHECKUP_MAX=180, CHECKUP_N=4, CHECKUP_OK=3, CHECKUP_ESPACO=3, CHECKUP_MAX_DIA=3;
 let idsCheckupFila=new Set();
 function lerCheckups(){try{const c=JSON.parse(localStorage.getItem('questia_checkup')||'null');return c&&c.ass?c:{ass:{},hist:[]};}catch(e){return{ass:{},hist:[]};}}
 function gravarCheckups(c){c.hist=(c.hist||[]).slice(-200);try{localStorage.setItem('questia_checkup',JSON.stringify(c));}catch(e){}}
