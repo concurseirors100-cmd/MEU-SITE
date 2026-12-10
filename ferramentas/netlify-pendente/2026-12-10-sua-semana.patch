@@ -33,7 +33,7 @@ index 8230986..9052557 100644
  <script src="js/formulas.js"></script>
  <script>
 diff --git a/js/app.js b/js/app.js
-index 6622d49..7dc9dbf 100644
+index 6622d49..cfa799d 100644
 --- a/js/app.js
 +++ b/js/app.js
 @@ -1362,7 +1362,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;',
@@ -72,12 +72,12 @@ index 6622d49..7dc9dbf 100644
 +}
 +// ===== CHECK-UP DE ASSUNTO CONSOLIDADO (10/12, pedido do Anderson) =====
 +// Vale junto com a memória longa. Assunto recuperado não some do horizonte: depois de
-+// CHECKUP_INI dias sem aparecer, entra em teste. São CHECKUP_N respostas diluídas: no máximo 1
++// CHECKUP_INI dias sem aparecer (45; pedido de 10/12: 14 era pouco para assunto consolidado), entra em teste. São CHECKUP_N respostas diluídas: no máximo 1
 +// por dia e 1 a cada CHECKUP_ESPACO dias. Só conta a 1ª resposta de cada dia. Com CHECKUP_OK ou
-+// mais certas, o próximo check-up fica para o dobro do intervalo (até CHECKUP_MAX). Com menos,
++// mais certas, o próximo check-up fica para o dobro do intervalo (90, depois 180 = CHECKUP_MAX). Com menos,
 +// o assunto sai do check-up e volta a ser tratado pelo erro (mais frequência, irmãs).
 +// Estado em localStorage.questia_checkup = {ass:{k:{fase,desde,intervalo,inicio}}, hist:[...]}.
-+const CHECKUP_INI=14, CHECKUP_MAX=120, CHECKUP_N=4, CHECKUP_OK=3, CHECKUP_ESPACO=3, CHECKUP_MAX_DIA=3;
++const CHECKUP_INI=45, CHECKUP_MAX=180, CHECKUP_N=4, CHECKUP_OK=3, CHECKUP_ESPACO=3, CHECKUP_MAX_DIA=3;
 +let idsCheckupFila=new Set();
 +function lerCheckups(){try{const c=JSON.parse(localStorage.getItem('questia_checkup')||'null');return c&&c.ass?c:{ass:{},hist:[]};}catch(e){return{ass:{},hist:[]};}}
 +function gravarCheckups(c){c.hist=(c.hist||[]).slice(-200);try{localStorage.setItem('questia_checkup',JSON.stringify(c));}catch(e){}}
@@ -270,10 +270,10 @@ index 77a5c3f..0b1f39b 100644
  async function perfilRenderCard(){
 diff --git a/js/semana.js b/js/semana.js
 new file mode 100644
-index 0000000..fbaf719
+index 0000000..0f31df6
 --- /dev/null
 +++ b/js/semana.js
-@@ -0,0 +1,336 @@
+@@ -0,0 +1,402 @@
 +// ===== SUA SEMANA (10/12/2026, pedido do Anderson) =====
 +// Relatório semanal que "mastiga" o desempenho e traz UMA decisão pronta para aprovar.
 +//  - Placar por disciplina, semana a semana (domingo a sábado), calculado do registro de
@@ -333,8 +333,8 @@ index 0000000..fbaf719
 +  const somaPts=EDITAL.reduce((a,d)=>a+d.pts,0)||1;
 +  const disc=new Map();
 +  const novaLinha=()=>semanas.map(()=>({n:0,ok:0,nv:0,in:0,inOk:0}));
-+  EDITAL.forEach(d=>disc.set(d.n,{nome:d.n,pts:d.pts,fatia:d.pts/somaPts,man:!!d.man,sem:novaLinha()}));
-+  const getD=n=>{if(!disc.has(n))disc.set(n,{nome:n,pts:0,fatia:0,man:true,sem:novaLinha()});return disc.get(n);};
++  EDITAL.forEach(d=>disc.set(d.n,{nome:d.n,pts:d.pts,fatia:d.pts/somaPts,man:!!d.man,sem:novaLinha(),ined:[],todas:[]}));
++  const getD=n=>{if(!disc.has(n))disc.set(n,{nome:n,pts:0,fatia:0,man:true,sem:novaLinha(),ined:[],todas:[]});return disc.get(n);};
 +  const totSem=semanas.map(()=>0);
 +  const ass=new Map();
 +  const getA=(m,s,dn)=>{const k=m+'§'+s;if(!ass.has(k))ass.set(k,{k,materia:m,subtema:s,disc:dn,log:[]});return ass.get(k);};
@@ -344,7 +344,7 @@ index 0000000..fbaf719
 +    const dn=disciplinaDaMateria(m,s),ok=okDe(x),i=idxSem(x.ts);
 +    let ined=false;
 +    if(!vistoQ.has(x.qid)){vistoQ.add(x.qid);const antes=q?Math.max(0,(q.acertos||0)+(q.erros||0)-nLog.get(x.qid)):0;ined=antes===0;}
-+    if(ok!==null)getA(m,s,dn).log.push({ok,ts:x.ts});
++    if(ok!==null){getA(m,s,dn).log.push({ok,ts:x.ts});const D=getD(dn);D.todas.push({ok,ts:x.ts});if(ined)D.ined.push({ok,ts:x.ts});}
 +    if(i<0)continue;
 +    const c=getD(dn).sem[i];c.n++;totSem[i]++;
 +    if(ok!==null){c.nv++;c.ok+=ok;if(ined){c.in++;c.inOk+=ok;}}
@@ -398,6 +398,33 @@ index 0000000..fbaf719
 +  return{semanas,disc:[...disc.values()],totSem,falsoResolvido,piorou,melhorou,teoria,nuncaLista,nuncaPorDisc,pausadasPrograma,somaPts,temLog:L.length>0};
 +}
 +
++// ---------- projeção: "se a prova fosse hoje" ----------
++// Acerto estimado por disciplina = acerto nas INÉDITAS das últimas SEM_JANELA semanas, puxado para o
++// acerto geral da disciplina na mesma janela (peso de SEM_K respostas), para poucas inéditas não
++// enganarem. Sem nenhuma resposta na janela: "sem medição", conta 50% e fica marcada.
++// Pontos = peso do perfil × acerto (no perfil RFB o peso é o nº de questões de 2022, soma 140).
++const SEM_JANELA=8, SEM_K=5;
++function semDiscProva(d){return !d.man&&d.pts>0&&!/outros concursos/i.test(d.nome);}
++function semProjecao(R,ateTs){
++  const ini=ateTs-SEM_JANELA*7*86400000;
++  const linhas=R.disc.filter(semDiscProva).map(d=>{
++    const t=d.todas.filter(x=>x.ts>=ini&&x.ts<ateTs),n=d.ined.filter(x=>x.ts>=ini&&x.ts<ateTs);
++    const pg=t.length?t.reduce((a,x)=>a+x.ok,0)/t.length:null;
++    const est=n.length||t.length?(n.reduce((a,x)=>a+x.ok,0)+SEM_K*(pg==null?0.5:pg))/(n.length+SEM_K):null;
++    const e=est==null?0.5:est;
++    return{nome:d.nome,pts:d.pts,est,nIned:n.length,nTodas:t.length,ganha:d.pts*e,perde:d.pts*(1-e),semMedicao:est==null};
++  });
++  const total=linhas.reduce((a,l)=>a+l.pts,0),nota=linhas.reduce((a,l)=>a+l.ganha,0);
++  return{linhas,total,nota,pct:total?nota/total:null,semMedicao:linhas.filter(l=>l.semMedicao)};
++}
++function semDicas(R,nome){
++  const out=[],d=R.disc.find(x=>x.nome===nome);
++  const nv=R.nuncaPorDisc.get(nome)||0;if(nv>=3)out.push(nv+' assuntos nunca vistos');
++  const t=R.teoria.filter(o=>o.disc===nome);if(t.length)out.push('pede teoria: '+t.slice(0,2).map(o=>o.subtema).join(', '));
++  const p=R.piorou.filter(o=>o.a.disc===nome);if(p.length)out.push('caiu: '+p.slice(0,2).map(o=>o.a.subtema).join(', '));
++  if(d){const n2=d.sem[SEM_N-2].n+d.sem[SEM_N-1].n,t2=R.totSem[SEM_N-2]+R.totSem[SEM_N-1];if(t2>=40&&n2/t2<d.fatia*0.5)out.push('recebe menos da metade do peso');}
++  return out.slice(0,2);
++}
 +// ---------- decisões ----------
 +function semDecisoesHist(){return semLer('questia_decisoes',[]);}
 +function semCandidatas(R){
@@ -406,7 +433,7 @@ index 0000000..fbaf719
 +    const ex=R.falsoResolvido.slice(0,3).map(o=>o.a.subtema).join(', ');
 +    out.push({id:'memoria_longa',titulo:'Ligar a memória longa do erro e o check-up dos assuntos recuperados?',
 +      porque:`${R.falsoResolvido.length} assunto${R.falsoResolvido.length>1?'s parecem resolvidos':' parece resolvido'} pelas últimas respostas, mas o histórico é fraco (ex.: ${ex}). Hoje o site olha só as 10 últimas respostas de cada assunto e esquece o resto.`,
-+      efeito:'O erro do assunto passa a misturar as 10 últimas respostas (60%) com o histórico inteiro (40%). 3 acertos no mesmo dia não contam mais como “assunto recuperado”: precisam estar em pelo menos 2 dias diferentes. E o assunto recuperado não some: depois de 14 dias sem aparecer, volta em 4 questões espaçadas (🩺 check-up). Com 3 certas, o próximo check-up fica para o dobro do prazo (28, 56… até 120 dias); com menos, o assunto volta a aparecer com mais frequência.',
++      efeito:'O erro do assunto passa a misturar as 10 últimas respostas (60%) com o histórico inteiro (40%). 3 acertos no mesmo dia não contam mais como “assunto recuperado”: precisam estar em pelo menos 2 dias diferentes. E o assunto recuperado não some: depois de 45 dias sem aparecer, volta em 4 questões espaçadas (🩺 check-up). Com 3 certas, o próximo check-up fica para o dobro do prazo (90 e depois 180 dias); com menos, o assunto volta a aparecer com mais frequência.',
 +      aplicar(){const a=semAjustes();a.memoriaLonga={desde:today()};semGravarAjustes(a);semanaEvento('Memória longa do erro ligada');}});
 +  }
 +  R.pausadasPrograma.forEach(m=>{
@@ -451,7 +478,9 @@ index 0000000..fbaf719
 +  const hist=semDecisoesHist();hist.push({semana:semId(),id:atual.id,titulo:atual.titulo,resposta:resp,dia:today()});
 +  semGravar('questia_decisoes',hist.slice(-100));
 +  notify(resp==='sim'?'✓ Aplicado. Vale a partir da próxima montagem da fila.':'Anotado. Esta sugestão volta só daqui a 4 semanas.','ok');
-+  semanaBadge();semanaAvisoTeoria();renderSemana();
++  semanaBadge();semanaAvisoTeoria();
++  if(document.getElementById('semana-auto'))semanaResumoAuto(true);
++  if(document.getElementById('page-semana').classList.contains('active'))renderSemana();
 +}
 +function semanaDesfazer(tipo,chave){
 +  const a=semAjustes();
@@ -467,6 +496,9 @@ index 0000000..fbaf719
 +  const fech=R.semanas.slice(0,SEM_N);
 +  return{
 +    perfil:perfilAtivo(),semana_atual_desde:R.semanas[SEM_N].id,
++    projecao:(()=>{const P=semProjecao(R,Date.now()),A=semProjecao(R,Date.now()-28*86400000);return{nota:Math.round(P.nota*10)/10,de:P.total,ha_4_semanas:Math.round(A.nota*10)/10,
++      onde_perde:P.linhas.slice().sort((a,b)=>b.perde-a.perde).slice(0,5).map(l=>({disciplina:l.nome,perde:Math.round(l.perde*10)/10,de:l.pts,acerto_pct:l.est==null?null:Math.round(l.est*100),dicas:l.semMedicao?['sem medição']:semDicas(R,l.nome)})),
++      sem_medicao:P.semMedicao.map(l=>l.nome)};})(),
 +    disciplinas:R.disc.filter(d=>d.pts>0).map(d=>({nome:d.nome,manutencao:d.man,peso_pct:Math.round(d.fatia*100),
 +      semanas:fech.map((s,i)=>({desde:s.id,respostas:d.sem[i].n,acerto_pct:d.sem[i].nv?f(d.sem[i].ok/d.sem[i].nv):null,ineditas:d.sem[i].in,acerto_ineditas_pct:d.sem[i].in?f(d.sem[i].inOk/d.sem[i].in):null}))})),
 +    total_respostas_por_semana:R.totSem.slice(0,SEM_N),
@@ -481,14 +513,16 @@ index 0000000..fbaf719
 +  };
 +}
 +async function semanaLeituraIA(forcar){
-+  const R=SEM_ULTIMO,el=document.getElementById('semana-ia');if(!R||!el)return;
++  const R=SEM_ULTIMO;if(!R)return;
++  const alvo=()=>document.getElementById('semana-ia')||{set innerHTML(v){}};
++  const el={set innerHTML(v){alvo().innerHTML=v;}};
 +  const sid=semId(),cache=semLer('questia_semana_leitura',{});
 +  if(!forcar&&cache[sid]){el.innerHTML=semIaHtml(cache[sid]);return;}
 +  const temAcesso=(typeof getChaveDireta==='function'&&getChaveDireta())||(typeof getSenhaServidor==='function'&&getSenhaServidor());
 +  if(!temAcesso){el.innerHTML='<div class="sem-muted">Para a leitura do estrategista, grave a senha do servidor no painel 🔑 do topo.</div>';return;}
 +  el.innerHTML='<div class="sem-muted">Escrevendo a leitura da semana…</div>';
 +  const dados=semResumoParaIA(R,semDecisaoDaSemana(R));
-+  const system='Você é um estrategista de concursos fiscais que acompanha o Anderson toda semana. Escreva em português do Brasil, frases curtas, sem jargão e sem títulos. No máximo 6 linhas, em 2 parágrafos curtos: (1) o que os números mostram de mais importante na semana fechada e na tendência; (2) o que fazer nesta semana, em 2 ou 3 ações concretas. Use SOMENTE os números do JSON; não invente dados, notas de corte nem datas de prova. Se houver poucas respostas, diga isso. Não repita a decisão proposta, ela já aparece na tela. Lembre que o acerto em questões já vistas no TEC pode estar inflado; o acerto em inéditas é o mais confiável.';
++  const system='Você é o estrategista de concursos fiscais do Anderson. Português do Brasil, frases curtas, sem títulos e sem listar números que ele já vê na tela. Escreva no máximo 3 linhas: (1) a principal conclusão da semana, usando a projeção e onde ele perde pontos; (2) e (3) as duas ações desta semana, concretas (qual disciplina/assunto, quantas questões ou que teoria). Use SOMENTE os dados do JSON; não invente notas de corte nem datas. Não repita a decisão proposta.';
 +  try{
 +    const res=await chamarClaude({model:getModelo(),max_tokens:700,system,messages:[{role:'user',content:JSON.stringify(dados)}]});
 +    const j=await res.json();
@@ -509,6 +543,52 @@ index 0000000..fbaf719
 +function semCor(p){return p==null?'var(--muted)':p<0.5?'var(--accent)':p<0.75?'var(--yellow)':'var(--green)';}
 +function semPct(p){return p==null?'—':Math.round(p*100)+'%';}
 +function semAss(o){return `<b>${esc(o.subtema||o.a&&o.a.subtema||'—')}</b> <span class="sem-muted">· ${esc(o.disc||o.a&&o.a.disc||'')}</span>`;}
++function semNum(x){return (Math.round(x*10)/10).toLocaleString('pt-BR');}
++function semDetalhesHtml(R){
++  const ev=semEventos(),fech=R.semanas.slice(0,SEM_N);
++  const evDaSem=s=>ev.filter(e=>{const t=new Date(e.dia+'T12:00:00').getTime();return t>=s.ini&&t<s.fim;});
++  const cab=R.semanas.map(s=>{const e=evDaSem(s);return `<th title="${esc(e.map(x=>semFmt(x.dia)+': '+x.txt).join('\n'))}">${s.atual?'atual':semFmt(s.id)}${e.length?' <span style="color:var(--accent2)">⚑</span>':''}</th>`;}).join('');
++  const linhas=R.disc.filter(d=>d.pts>0||d.sem.some(c=>c.n)).sort((a,b)=>(a.man-b.man)||(b.pts-a.pts)).map(d=>{
++    const cel=d.sem.map((c,i)=>{const p=c.nv?c.ok/c.nv:null;
++      return `<td title="${c.n} respostas · inéditas ${c.in?semPct(c.inOk/c.in)+' em '+c.in:'—'}" style="${R.semanas[i].atual?'opacity:.7':''}"><span style="color:${semCor(p)};font-weight:700">${semPct(p)}</span> <small class="sem-muted">${c.n||''}</small></td>`;}).join('');
++    return `<tr><td>${d.man?'🔧 ':''}${esc(d.nome)}</td>${cel}</tr>`;
++  }).join('');
++  const lista=(tit,itens,fmt)=>itens.length?`<div class="sem-h" style="margin-top:12px">${tit}</div><ul class="sem-ul">${itens.map(o=>'<li>'+fmt(o)+'</li>').join('')}</ul>`:'';
++  return `<details class="card sem-card"><summary class="sem-h" style="cursor:pointer">Ver os números (placar semana a semana e assuntos)</summary>
++    <div style="overflow-x:auto;margin-top:8px"><table class="lupa-tab sem-tab"><thead><tr><th>Disciplina</th>${cab}</tr></thead><tbody>${linhas}</tbody></table></div>
++    <div class="sem-muted" style="margin-top:6px">Acerto e nº de respostas por semana (domingo a sábado). ⚑ = semana com mudança de regra (passe o mouse).</div>
++    ${lista('Parece resolvido, mas o histórico é fraco',R.falsoResolvido.slice(0,6),o=>`${semAss(o)} — últimas 10: ${semPct(o.rec)} · histórico: ${semPct(o.longo)}`)}
++    ${lista('Pioraram (2 últimas semanas × 4 anteriores)',R.piorou.slice(0,6),o=>`${semAss(o)} — ${semPct(o.antes)} → ${semPct(o.agora)}`)}
++    ${lista('Melhoraram',R.melhorou.slice(0,6),o=>`${semAss(o)} — ${semPct(o.antes)} → ${semPct(o.agora)}`)}
++    ${lista('Pedem teoria (questões com 3+ erros)',R.teoria,o=>`${semAss(o)} — ${o.n} questões`)}
++    ${lista('Nunca vistos com mais peso',R.nuncaLista.slice(0,8),o=>`${semAss(o)} — ${o.n} questões de banca`)}
++    ${semCheckupHtml()}
++  </details>`;
++}
++function semDecisaoHtml(dec,compacto){
++  if(dec.atual)return `<div class="sem-h">✅ Decisão da semana</div>
++      <div style="font-size:15px;font-weight:700;margin:2px 0 6px">${esc(dec.atual.titulo)}</div>
++      <div style="font-size:13px;line-height:1.55">${esc(dec.atual.porque)}${compacto?'':'<br><span class="sem-muted">'+esc(dec.atual.efeito)+'</span>'}</div>
++      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-primary btn-sm" onclick="semanaResponder('sim')">Sim, aplicar</button><button class="btn btn-outline btn-sm" onclick="semanaResponder('nao')">Não</button></div>`;
++  return `<div class="sem-h">✅ Decisão da semana</div><div style="font-size:13px">${dec.respondida?`<b>${esc(dec.respondida.titulo)}</b> → ${dec.respondida.resposta==='sim'?'aplicada':'recusada'} em ${semFmt(dec.respondida.dia)}. A próxima vem no domingo.`:'Nada a decidir esta semana. Só estudar.'}</div>`;
++}
++function semTopoHtml(R,compacto){
++  const P=semProjecao(R,Date.now()),A=semProjecao(R,Date.now()-28*86400000);
++  // variação só nas disciplinas medidas nas duas janelas (senão entrar/sair de "sem medição" vira ruído)
++  const ant=new Map(A.linhas.filter(l=>!l.semMedicao).map(l=>[l.nome,l]));
++  const comuns=P.linhas.filter(l=>!l.semMedicao&&ant.has(l.nome));
++  const delta=comuns.length?comuns.reduce((a,l)=>a+l.pts*(l.est-ant.get(l.nome).est),0):null;
++  const perdas=P.linhas.filter(l=>!l.semMedicao).sort((a,b)=>b.perde-a.perde).slice(0,3);
++  const escuro=P.semMedicao,ptsEscuro=escuro.reduce((a,l)=>a+l.pts,0);
++  const nomeTot=perfilAtivo()==='rfb_at'?'questões':'pontos do perfil';
++  return `<div class="sem-big"><span class="sem-num">${P.pct==null?'—':Math.round(P.pct*100)+'%'}</span>
++      <span><b>Se a prova fosse hoje:</b> ≈ ${semNum(P.nota)} de ${semNum(P.total)} ${nomeTot}${delta==null?'':` <span style="color:${delta>=0?'var(--green)':'var(--accent)'};font-weight:700">${delta>=0?'▲ +':'▼ '}${semNum(delta)} em 4 semanas</span>`}</span></div>
++    <div class="sem-h" style="margin-top:10px">Onde estão os pontos que você perde</div>
++    <ol class="sem-ul">${perdas.map(l=>{const dic=semDicas(R,l.nome);
++      return `<li><b>${esc(l.nome)}</b>: perde ≈ ${semNum(l.perde)} de ${semNum(l.pts)} <span class="sem-muted">(acerto ${semPct(l.est)})</span>${dic.length?' — '+esc(dic.join(' · ')):''}</li>`;}).join('')}</ol>
++    ${escuro.length?`<div style="font-size:13px;margin-top:4px">🔦 <b>No escuro:</b> ${semNum(ptsEscuro)} ${nomeTot} sem nenhuma resposta nas últimas ${SEM_JANELA} semanas (${esc(escuro.map(l=>l.nome).join(', '))}). Na projeção contam 50%.</div>`:''}
++    ${compacto?'':`<div class="sem-muted" style="margin-top:6px">Acerto estimado pelas inéditas das últimas ${SEM_JANELA} semanas; a variação compara só as disciplinas medidas nas duas datas. Questão já vista no TEC pode inflar o número.</div>`}`;
++}
 +async function renderSemana(){
 +  const el=document.getElementById('semana-corpo');if(!el)return;
 +  el.innerHTML='<div class="sem-muted">Calculando…</div>';
@@ -516,59 +596,42 @@ index 0000000..fbaf719
 +  try{R=await semanaCalcular();}catch(e){el.innerHTML='<div class="sem-muted">Erro ao calcular: '+esc(e.message||e)+'</div>';return;}
 +  SEM_ULTIMO=R;
 +  if(!R.temLog){el.innerHTML='<div class="card" style="padding:16px">Ainda não há respostas registradas neste aparelho.</div>';return;}
-+  const dec=semDecisaoDaSemana(R),aj=semAjustes(),ev=semEventos();
-+  const fech=R.semanas.slice(0,SEM_N),atual=R.semanas[SEM_N];
-+  const evDaSem=s=>ev.filter(e=>{const t=new Date(e.dia+'T12:00:00').getTime();return t>=s.ini&&t<s.fim;});
-+  const cab=R.semanas.map(s=>{const e=evDaSem(s);return `<th title="${esc(e.map(x=>semFmt(x.dia)+': '+x.txt).join('\n'))}">${s.atual?'atual':semFmt(s.id)}${e.length?' <span style="color:var(--accent2)">⚑</span>':''}</th>`;}).join('');
-+  const linhas=R.disc.filter(d=>d.pts>0||d.sem.some(c=>c.n)).sort((a,b)=>(a.man-b.man)||(b.pts-a.pts)).map(d=>{
-+    const cel=d.sem.map((c,i)=>{const p=c.nv?c.ok/c.nv:null;
-+      return `<td title="${c.n} respostas · acerto ${semPct(p)} · inéditas ${c.in?semPct(c.inOk/c.in)+' em '+c.in:'—'}" style="${R.semanas[i].atual?'opacity:.7':''}"><span style="color:${semCor(p)};font-weight:700">${semPct(p)}</span> <small class="sem-muted">${c.n||''}</small></td>`;}).join('');
-+    const n2=d.sem[SEM_N-2].n+d.sem[SEM_N-1].n,t2=R.totSem[SEM_N-2]+R.totSem[SEM_N-1];
-+    const vol=t2?n2/t2:null;
-+    const in4=d.sem.slice(SEM_N-4,SEM_N).reduce((o,c)=>({n:o.n+c.in,ok:o.ok+c.inOk}),{n:0,ok:0});
-+    const alerta=!d.man&&vol!==null&&t2>=40&&d.fatia>=0.05&&vol<d.fatia*0.5;
-+    return `<tr><td>${d.man?'🔧 ':''}${esc(d.nome)}</td><td>${Math.round(d.fatia*100)}%</td><td class="${alerta?'ruim':''}" title="fatia das respostas nas 2 últimas semanas fechadas">${vol==null?'—':Math.round(vol*100)+'%'}${alerta?' ⚠️':''}</td><td title="${in4.n} inéditas nas 4 últimas semanas">${in4.n?`<span style="color:${semCor(in4.ok/in4.n)};font-weight:700">${semPct(in4.ok/in4.n)}</span> <small class="sem-muted">${in4.n}</small>`:'—'}</td>${cel}</tr>`;
-+  }).join('');
++  const dec=semDecisaoDaSemana(R),aj=semAjustes();
 +  const ativos=[];
-+  if(aj.memoriaLonga)ativos.push(`Memória longa do erro (desde ${semFmt(aj.memoriaLonga.desde)}) <button class="btn btn-outline btn-sm" onclick="semanaDesfazer('memoria')">desligar</button>`);
++  if(aj.memoriaLonga)ativos.push(`Memória longa + check-up (desde ${semFmt(aj.memoriaLonga.desde)}) <button class="btn btn-outline btn-sm" onclick="semanaDesfazer('memoria')">desligar</button>`);
 +  Object.entries(aj.cobertura||{}).filter(([,v])=>v.ate>=today()).forEach(([k,v])=>ativos.push(`Mais assuntos novos em ${esc(k)} até ${semFmt(v.ate)} <button class="btn btn-outline btn-sm" onclick="semanaDesfazer('cobertura',${JSON.stringify(k).replace(/"/g,'&quot;')})">encerrar</button>`));
 +  if(aj.teoria&&aj.teoria.semana===semId())ativos.push(`Teoria da semana: ${esc(aj.teoria.itens.join(', '))} <button class="btn btn-outline btn-sm" onclick="semanaDesfazer('teoria')">tirar aviso</button>`);
-+  const bloco=(tit,itens,fmt,vazio)=>`<div class="card sem-card"><div class="sem-h">${tit}</div>${itens.length?'<ul class="sem-ul">'+itens.map(o=>'<li>'+fmt(o)+'</li>').join('')+'</ul>':`<div class="sem-muted">${vazio}</div>`}</div>`;
-+  const decHtml=dec.atual?`
-+    <div class="card sem-card sem-dec">
-+      <div class="sem-h">✅ Decisão da semana</div>
-+      <div style="font-size:15px;font-weight:700;margin:4px 0 8px">${esc(dec.atual.titulo)}</div>
-+      <div style="font-size:13px;line-height:1.55"><b>Por quê:</b> ${esc(dec.atual.porque)}</div>
-+      <div style="font-size:13px;line-height:1.55;margin-top:4px"><b>O que muda:</b> ${esc(dec.atual.efeito)}</div>
-+      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-primary btn-sm" onclick="semanaResponder('sim')">Sim, aplicar</button><button class="btn btn-outline btn-sm" onclick="semanaResponder('nao')">Não</button></div>
-+    </div>`:`
-+    <div class="card sem-card sem-dec">
-+      <div class="sem-h">✅ Decisão da semana</div>
-+      <div style="font-size:13px">${dec.respondida?`Respondida em ${semFmt(dec.respondida.dia)}: <b>${esc(dec.respondida.titulo)}</b> → ${dec.respondida.resposta==='sim'?'aplicada':'recusada'}. A próxima vem no domingo.`:'Nada a decidir esta semana: nenhuma sugestão passou nos critérios. Só estudar.'}</div>
-+    </div>`;
 +  el.innerHTML=`
++    <div class="card sem-card">${semTopoHtml(R,false)}</div>
 +    <div class="sem-grid">
-+      ${decHtml}
++      <div class="card sem-card sem-dec">${semDecisaoHtml(dec,false)}</div>
 +      <div class="card sem-card"><div class="sem-h">🧠 Leitura do estrategista</div><div id="semana-ia"></div></div>
 +    </div>
-+    ${ativos.length?`<div class="card sem-card"><div class="sem-h">⚙️ Ajustes ligados por decisão</div><ul class="sem-ul">${ativos.map(a=>'<li>'+a+'</li>').join('')}</ul></div>`:''}
-+    <div class="card sem-card">
-+      <div class="sem-h">📈 Placar por disciplina (acerto e nº de respostas por semana, domingo a sábado)</div>
-+      <div style="overflow-x:auto"><table class="lupa-tab sem-tab"><thead><tr><th>Disciplina</th><th title="fatia do peso no perfil">Peso</th><th title="fatia das suas respostas nas 2 últimas semanas fechadas">Volume</th><th title="acerto na 1ª resposta a questões nunca respondidas, 4 últimas semanas">Inéditas</th>${cab}</tr></thead><tbody>${linhas}</tbody></table></div>
-+      <div class="sem-muted" style="margin-top:8px">Acerto pela alternativa clicada (sem clique, vale a nota). ⚑ = semana em que alguma regra mudou (passe o mouse). ⚠️ = volume abaixo da metade do peso. A coluna “atual” ainda está em andamento.</div>
-+    </div>
-+    <div class="sem-grid">
-+      ${bloco('🎭 Parece resolvido, mas o histórico é fraco',R.falsoResolvido.slice(0,6),o=>`${semAss(o)} — últimas 10: <b>${semPct(o.rec)}</b> · histórico: <b>${semPct(o.longo)}</b> em ${o.tot}`,'Nenhum assunto nessa situação.')}
-+      ${bloco('📘 Pedem teoria (questões com 3+ erros)',R.teoria,o=>`${semAss(o)} — ${o.n} questões`,'Nenhum assunto com 2 ou mais questões nessa situação.')}
-+      ${bloco('▼ Pioraram (2 últimas semanas × 4 anteriores)',R.piorou.slice(0,6),o=>`${semAss(o)} — ${semPct(o.antes)} → <b>${semPct(o.agora)}</b>`,'Nenhuma queda de 20 pontos ou mais.')}
-+      ${bloco('▲ Melhoraram',R.melhorou.slice(0,6),o=>`${semAss(o)} — ${semPct(o.antes)} → <b>${semPct(o.agora)}</b>`,'Nenhuma alta de 20 pontos ou mais.')}
-+      ${bloco('🆕 Nunca vistos com mais peso',R.nuncaLista.slice(0,8),o=>`${semAss(o)} — ${o.n} questões de banca`,'Você já viu todos os assuntos com questão de banca.')}
-+    </div>
-+    ${semCheckupHtml()}
-+    ${dec.fila.length?`<div class="card sem-card"><div class="sem-h">🗂️ Na fila para as próximas semanas</div><ul class="sem-ul">${dec.fila.map(c=>'<li>'+esc(c.titulo)+'</li>').join('')}</ul></div>`:''}
-+    <div class="sem-muted" style="margin:10px 2px 24px">Os números vêm do registro de respostas deste aparelho. Computador e celular não se somam.</div>`;
++    ${ativos.length?`<div class="card sem-card"><div class="sem-h">⚙️ Ligado por decisão</div><ul class="sem-ul">${ativos.map(a=>'<li>'+a+'</li>').join('')}</ul></div>`:''}
++    ${semDetalhesHtml(R)}
++    <div class="sem-muted" style="margin:10px 2px 24px">Números do registro de respostas deste aparelho. Esta tela abre sozinha na tela Estudar na primeira visita de cada semana.</div>`;
 +  semanaLeituraIA(false);
 +}
++
++// Resumo que aparece sozinho no topo da tela Estudar, na 1ª visita da semana (sem botão).
++// Some quando você fecha ou responde a decisão; a leitura do estrategista é gerada junto.
++async function semanaResumoAuto(forcar){
++  const pg=document.querySelector('#page-estudar .page-body');if(!pg)return;
++  if(!forcar&&semLer('questia_semana_fechada',null)===semId())return;
++  let R;try{R=await semanaCalcular();}catch(e){return;}
++  if(!R.temLog)return;
++  SEM_ULTIMO=R;
++  const dec=semDecisaoDaSemana(R);
++  let el=document.getElementById('semana-auto');
++  if(!el){el=document.createElement('div');el.id='semana-auto';pg.insertBefore(el,pg.firstChild);}
++  el.innerHTML=`<div class="card sem-card" style="border-left:4px solid var(--accent2)">
++    <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div class="sem-h">🗓️ Sua semana</div>
++    <div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" onclick="nav('semana')">Abrir</button><button class="btn btn-outline btn-sm" onclick="semanaFecharAuto()">Fechar</button></div></div>
++    ${semTopoHtml(R,true)}
++    <div style="margin-top:10px">${semDecisaoHtml(dec,true)}</div></div>`;
++  if(!semLer('questia_semana_leitura',{})[semId()])semanaLeituraIA(false);
++}
++function semanaFecharAuto(){semGravar('questia_semana_fechada',semId());const el=document.getElementById('semana-auto');if(el)el.remove();}
 +
 +function semCheckupHtml(){
 +  if(!semAjustes().memoriaLonga)return'';
@@ -606,9 +669,12 @@ index 0000000..fbaf719
 +.sem-dec{border-left:4px solid var(--green)}
 +.sem-ul{margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
 +.sem-muted{color:var(--muted);font-size:12px}
-+.sem-tab td,.sem-tab th{white-space:nowrap;font-size:12px}`;
++.sem-tab td,.sem-tab th{white-space:nowrap;font-size:12px}
++.sem-big{display:flex;gap:14px;align-items:center;font-size:14px}.sem-num{font-size:34px;font-weight:800;line-height:1;color:var(--ink)}`;
 +  document.head.appendChild(st);
 +  try{semanaBadge();semanaAvisoTeoria();}catch(e){}
++  // 1ª visita da semana: o resumo aparece sozinho (depois que o banco carregou)
++  setTimeout(()=>{try{if(typeof questions!=='undefined'&&questions.length)semanaResumoAuto(false);}catch(e){}},6000);
 +})();
 diff --git a/sw.js b/sw.js
 index 2de02a4..4f95765 100644
