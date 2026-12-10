@@ -33,7 +33,7 @@ index 8230986..9052557 100644
  <script src="js/formulas.js"></script>
  <script>
 diff --git a/js/app.js b/js/app.js
-index 6622d49..2e651d9 100644
+index 6622d49..7dc9dbf 100644
 --- a/js/app.js
 +++ b/js/app.js
 @@ -1362,7 +1362,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;',
@@ -54,7 +54,7 @@ index 6622d49..2e651d9 100644
  function updateSidebar(){document.getElementById('sb-total').textContent=questions.length;const due=questions.filter(isDue).length;const b=document.getElementById('due-badge');if(due>0){b.style.display='inline';b.textContent=due;}else b.style.display='none';}
  
  // FONTE
-@@ -1836,6 +1836,18 @@ const ASSUNTO_RECUP_N=4, ASSUNTO_RECUP_OK=3;
+@@ -1836,6 +1836,99 @@ const ASSUNTO_RECUP_N=4, ASSUNTO_RECUP_OK=3;
  // melhorar num assunto passa a baixar a prioridade dele. Abaixo de ERRO_RECENTE_MIN respostas
  // no registro, vale o histórico acumulado (como antes).
  const ERRO_RECENTE_N=10, ERRO_RECENTE_MIN=5;
@@ -70,10 +70,91 @@ index 6622d49..2e651d9 100644
 +  const c=(ajustesQuestia().cobertura||{})[disc];
 +  return c&&c.ate&&c.ate>=today()?2:COBERTURA_CADA;
 +}
++// ===== CHECK-UP DE ASSUNTO CONSOLIDADO (10/12, pedido do Anderson) =====
++// Vale junto com a memória longa. Assunto recuperado não some do horizonte: depois de
++// CHECKUP_INI dias sem aparecer, entra em teste. São CHECKUP_N respostas diluídas: no máximo 1
++// por dia e 1 a cada CHECKUP_ESPACO dias. Só conta a 1ª resposta de cada dia. Com CHECKUP_OK ou
++// mais certas, o próximo check-up fica para o dobro do intervalo (até CHECKUP_MAX). Com menos,
++// o assunto sai do check-up e volta a ser tratado pelo erro (mais frequência, irmãs).
++// Estado em localStorage.questia_checkup = {ass:{k:{fase,desde,intervalo,inicio}}, hist:[...]}.
++const CHECKUP_INI=14, CHECKUP_MAX=120, CHECKUP_N=4, CHECKUP_OK=3, CHECKUP_ESPACO=3, CHECKUP_MAX_DIA=3;
++let idsCheckupFila=new Set();
++function lerCheckups(){try{const c=JSON.parse(localStorage.getItem('questia_checkup')||'null');return c&&c.ass?c:{ass:{},hist:[]};}catch(e){return{ass:{},hist:[]};}}
++function gravarCheckups(c){c.hist=(c.hist||[]).slice(-200);try{localStorage.setItem('questia_checkup',JSON.stringify(c));}catch(e){}}
++function diasEntre(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/86400000);}
++async function atualizarCheckups(){
++  if(!memoriaLongaAtiva()||!histResp||!idbOk)return null;
++  const C=lerCheckups(),hoje=today(),L=await lerLog();
++  const porId=new Map(questions.map(q=>[q.id,q]));
++  const porAss=new Map();   // k -> [{dia,ok}] só a 1ª resposta de cada dia, em ordem
++  L.slice().sort((a,b)=>a.ts-b.ts).forEach(r=>{
++    const q=porId.get(r.qid);const k=q?chaveAssunto(q):((r.materia||'—')+'§'+(r.subtema||'—'));
++    const dia=r.dia||ymd(new Date(r.ts));
++    const ok=(r.acertouClique===true||r.acertouClique===false)?r.acertouClique:(r.nota>0);
++    if(!porAss.has(k))porAss.set(k,[]);const a=porAss.get(k);
++    if(!a.length||a[a.length-1].dia!==dia)a.push({dia,ok});
++  });
++  const discOk=k=>{const d=entradaEdital(...k.split('§'));return !!d&&!d.man;};
++  histResp.ultimasPorAssunto.forEach((u,k)=>{
++    if(!C.ass[k]&&discOk(k)&&assuntoRecuperado(k))C.ass[k]={fase:'espera',desde:hoje,intervalo:CHECKUP_INI};
++  });
++  Object.keys(C.ass).forEach(k=>{
++    const st=C.ass[k],a=porAss.get(k)||[];
++    if(st.fase==='espera'){
++      if(!assuntoRecuperado(k)){C.hist.push({k,dia:hoje,res:'saiu'});delete C.ass[k];return;}   // errou no caminho: o erro volta a mandar
++      const ult=a.length?a[a.length-1].dia:st.desde,base=ult>st.desde?ult:st.desde;
++      if(diasEntre(base,hoje)>=st.intervalo){st.fase='teste';st.inicio=hoje;}
++    }else if(st.fase==='teste'){
++      const r=a.filter(x=>x.dia>=st.inicio);
++      if(r.length>=CHECKUP_N){
++        const ok=r.slice(0,CHECKUP_N).filter(x=>x.ok).length;
++        if(ok>=CHECKUP_OK){C.hist.push({k,dia:hoje,res:'passou',ok,intervalo:st.intervalo});C.ass[k]={fase:'espera',desde:hoje,intervalo:Math.min(st.intervalo*2,CHECKUP_MAX)};}
++        else{C.hist.push({k,dia:hoje,res:'falhou',ok});delete C.ass[k];}
++      }
++    }
++  });
++  gravarCheckups(C);
++  return C;
++}
++// Na fila pronta: 1 questão de cada assunto em teste que não foi visto nos últimos CHECKUP_ESPACO
++// dias, até CHECKUP_MAX_DIA por dia. Prefere questão nunca respondida (teste de verdade); senão a
++// que está há mais tempo sem aparecer. Entra nas posições 8, 18, 28 e sai a última da fila.
++function inserirCheckups(fila,limitado){
++  idsCheckupFila=new Set();
++  if(!memoriaLongaAtiva()||!histResp)return fila;
++  const C=lerCheckups(),hoje=today();
++  const testes=Object.entries(C.ass).filter(([,st])=>st.fase==='teste')
++    .sort((a,b)=>pesoDaMateria(...b[0].split('§'))-pesoDaMateria(...a[0].split('§')));
++  if(!testes.length)return fila;
++  const out=fila.slice(),na=new Set(out.map(q=>q.id)),fm=estudarFiltroMateria(),fs=estudarFiltroSubtema();
++  let ins=0;
++  for(const [k,st] of testes){
++    if(ins>=CHECKUP_MAX_DIA)break;
++    const ud=histResp.ultimosDiasPorAssunto&&histResp.ultimosDiasPorAssunto.get(k);const ult=ud&&ud[ud.length-1];
++    if(ult&&ult>=st.inicio&&diasEntre(ult,hoje)<CHECKUP_ESPACO)continue;
++    if(out.some(q=>chaveAssunto(q)===k))continue;   // o assunto já vem hoje por conta própria
++    const c=questions.filter(q=>chaveAssunto(q)===k&&!q.suspensa&&!materiaPausada(q)&&!estaPulada(q)&&!ehLeech(q)&&!na.has(q.id)&&!idsIrmaFila.has(q.id)
++      &&(!q.soIrma||ehReformaLivre(q))&&(!fm||(q.materia||'').trim()===fm)&&(!fs||(q.subtema||'').trim()===fs));
++    if(!c.length)continue;
++    const nunca=c.filter(q=>!(q.acertos||0)&&!(q.erros||0)&&!(q.reps||0));
++    const ts=q=>(histResp.ultimoTs&&histResp.ultimoTs.get(q.id))||0;
++    const q=nunca.length?nunca[0]:c.reduce((b,x)=>ts(x)<ts(b)?x:b,c[0]);
++    if(limitado&&out.length)out.pop();
++    out.splice(Math.min(out.length,8+ins*10),0,q);na.add(q.id);idsCheckupFila.add(q.id);ins++;
++  }
++  return out;
++}
++function checkupBadge(q){
++  if(!idsCheckupFila.has(q.id))return;
++  const el=document.getElementById('fc-meta');if(!el)return;
++  const s=document.createElement('span');s.className='var-badge';s.textContent='🩺 check-up do assunto';
++  s.title='Assunto que você já tinha recuperado. Ele volta de tempos em tempos para testar se a regra ficou: 4 respostas espaçadas; com 3 certas, o próximo check-up fica para depois.';
++  el.appendChild(document.createTextNode(' '));el.appendChild(s);
++}
  // 2º erro (ou mais) e a última resposta foi erro → fora da revisão. Quantitativas já têm a regra delas.
  function erroRepetidoSai(q){return ERRO_CONDICIONAL&&!ehQuant(q)&&(q.erros||0)>=2&&ultimaFoiErro(q);}
  // Situação da questão cuja última resposta foi erro: 'pendente' | 'dispensada' | 'volta' (ou null).
-@@ -1892,7 +1904,7 @@ async function carregarHistResp(){
+@@ -1892,7 +1985,7 @@ async function carregarHistResp(){
    const estadoErro=new Map();
    // 30/11: por assunto — últimas respostas (erro recente e "recuperado"), respostas de hoje e
    // assuntos já vistos alguma vez (para a cobertura de assuntos novos nas inéditas).
@@ -82,7 +163,7 @@ index 6622d49..2e651d9 100644
    const iniHoje=new Date(today()+'T00:00:00').getTime();
    for(const r of L){
      const q=porId.get(r.qid);
-@@ -1900,10 +1912,12 @@ async function carregarHistResp(){
+@@ -1900,10 +1993,12 @@ async function carregarHistResp(){
      assuntosVistos.add(k);
      if(!ultimasPorAssunto.has(k))ultimasPorAssunto.set(k,[]);
      const u=ultimasPorAssunto.get(k);u.push(r.nota);if(u.length>ERRO_RECENTE_N)u.shift();
@@ -96,7 +177,7 @@ index 6622d49..2e651d9 100644
    if(ERRO_CONDICIONAL){
      // Situação de cada questão cuja ÚLTIMA resposta foi erro: olha as próximas
      // IRMAS_POR_ERRO respostas a OUTRAS questões do mesmo assunto depois do erro.
-@@ -1966,7 +1980,13 @@ async function carregarHistResp(){
+@@ -1966,7 +2061,13 @@ async function carregarHistResp(){
  function assuntoRecuperado(k){
    const u=histResp&&histResp.ultimasPorAssunto&&histResp.ultimasPorAssunto.get(k);
    if(!u||u.length<ASSUNTO_RECUP_N)return false;
@@ -111,7 +192,7 @@ index 6622d49..2e651d9 100644
  }
  function filtroSessao(q){
    const fm=estudarFiltroMateria(),fs=estudarFiltroSubtema();
-@@ -2063,7 +2083,8 @@ function metaDaDisciplina(disc,ac,er){
+@@ -2063,7 +2164,8 @@ function metaDaDisciplina(disc,ac,er){
  // COBERTURA_CADA inéditas vem de um assunto que você nunca viu (a melhor questão de cada um,
  // na ordem do score — o mapa de provas fiscais da FCC puxa os mais cobrados para a frente).
  const COBERTURA_CADA=3;
@@ -121,7 +202,7 @@ index 6622d49..2e651d9 100644
    const vistos=histResp&&histResp.assuntosVistos;if(!vistos||!lista.length)return lista;
    const nunca=[],ks=new Set();
    for(const q of lista){const k=chaveAssunto(q);if(!vistos.has(k)&&!ks.has(k)){ks.add(k);nunca.push(q);}}
-@@ -2071,7 +2092,7 @@ function intercalarNuncaVistos(lista){
+@@ -2071,7 +2173,7 @@ function intercalarNuncaVistos(lista){
    const idsN=new Set(nunca.map(q=>q.id)),resto=lista.filter(q=>!idsN.has(q.id));
    const out=[];let i=0,j=0;
    while(i<resto.length||j<nunca.length){
@@ -130,7 +211,7 @@ index 6622d49..2e651d9 100644
      else if(i<resto.length)out.push(resto[i++]);
      else out.push(nunca[j++]);
    }
-@@ -2132,7 +2153,7 @@ function ordenarNovasPorDeficit(arr,statsMap,jaNaFila){
+@@ -2132,7 +2234,7 @@ function ordenarNovasPorDeficit(arr,statsMap,jaNaFila){
    });
    const porDisc=new Map();
    arr.forEach(q=>{const d=disciplinaDaMateria(q.materia,q.subtema);if(!porDisc.has(d))porDisc.set(d,[]);porDisc.get(d).push(q);});
@@ -139,7 +220,23 @@ index 6622d49..2e651d9 100644
    const meta={};filas.forEach((_,d)=>meta[d]=metaDaDisciplina(d,ac[d],er[d]));
    if(perfilAtivo()==='sefaz'){const metaTodas={};EDITAL.forEach(d=>metaTodas[d.n]=metaDaDisciplina(d.n,ac[d.n],er[d.n]));migrarContagemNovas(metaTodas);}
    const serv={...lerServidasNovas().porDisc};
-@@ -3635,7 +3656,7 @@ function estatisticasPorAssunto(){
+@@ -2476,6 +2578,7 @@ async function initStudy(){
+   // acerto do escopo vira irmã/variante da mesma regra (nada que já esteja na fila).
+   if(typeof perfilLimitarManutencao==='function')fila=await perfilLimitarManutencao(fila,statsMap);
+   fila=await limitarPorAssunto(fila,statsMap);
++  if(memoriaLongaAtiva()){await atualizarCheckups();fila=inserirCheckups(fila,restaDia!==null);}   // 10/12
+   if(typeof varSubstituir==='function')fila=varSubstituir(fila);
+   fila=trocarAdiadas(fila);   // disciplina pulada há menos de PULAR_DISC_HORAS sai da fila, trocada por outra (28/11; troca 07/12)
+   dueQueue=fila;
+@@ -2533,6 +2636,7 @@ function showCard(){
+   const subtemaStr=q.subtema?` · ${q.subtema}`:'';
+   document.getElementById('fc-meta').textContent=meta+subtemaStr;
+   if(typeof varBadge==='function')varBadge(q);
++  checkupBadge(q);
+   renderNotaQuestao(q,false);
+   const favBtn=document.getElementById('fc-fav-btn');
+   if(favBtn){favBtn.textContent=q.favorita?'★':'☆';favBtn.style.color=q.favorita?'var(--yellow-text)':'var(--muted)';favBtn.title=q.favorita?'Remover dos favoritos':'Favoritar — leve preferência na fila, sem furar o agendamento do SM-2';}
+@@ -3635,7 +3739,7 @@ function estatisticasPorAssunto(){
      }
      porAssunto.set(k,o);
    });
@@ -148,7 +245,7 @@ index 6622d49..2e651d9 100644
    porAssunto.forEach((o,k)=>{
      const materia=k.split('§')[0];
      const totalMateria=porMateria.get(materia)||0;
-@@ -3647,7 +3668,9 @@ function estatisticasPorAssunto(){
+@@ -3647,7 +3751,9 @@ function estatisticasPorAssunto(){
      const u=(typeof histResp!=='undefined'&&histResp&&histResp.ultimasPorAssunto)?histResp.ultimasPorAssunto.get(k):null;
      const rec=u&&u.length>=ERRO_RECENTE_MIN?{ac:u.filter(n=>n>0).length,er:u.filter(n=>n===0).length}:null;
      out.set(k,{
@@ -173,10 +270,10 @@ index 77a5c3f..0b1f39b 100644
  async function perfilRenderCard(){
 diff --git a/js/semana.js b/js/semana.js
 new file mode 100644
-index 0000000..0954c0b
+index 0000000..fbaf719
 --- /dev/null
 +++ b/js/semana.js
-@@ -0,0 +1,321 @@
+@@ -0,0 +1,336 @@
 +// ===== SUA SEMANA (10/12/2026, pedido do Anderson) =====
 +// Relatório semanal que "mastiga" o desempenho e traz UMA decisão pronta para aprovar.
 +//  - Placar por disciplina, semana a semana (domingo a sábado), calculado do registro de
@@ -307,9 +404,9 @@ index 0000000..0954c0b
 +  const aj=semAjustes(),out=[];
 +  if(!aj.memoriaLonga&&R.falsoResolvido.length){
 +    const ex=R.falsoResolvido.slice(0,3).map(o=>o.a.subtema).join(', ');
-+    out.push({id:'memoria_longa',titulo:'Ligar a memória longa do erro?',
++    out.push({id:'memoria_longa',titulo:'Ligar a memória longa do erro e o check-up dos assuntos recuperados?',
 +      porque:`${R.falsoResolvido.length} assunto${R.falsoResolvido.length>1?'s parecem resolvidos':' parece resolvido'} pelas últimas respostas, mas o histórico é fraco (ex.: ${ex}). Hoje o site olha só as 10 últimas respostas de cada assunto e esquece o resto.`,
-+      efeito:'O erro do assunto passa a misturar as 10 últimas respostas (60%) com o histórico inteiro (40%). E 3 acertos no mesmo dia não contam mais como “assunto recuperado”: precisam estar em pelo menos 2 dias diferentes.',
++      efeito:'O erro do assunto passa a misturar as 10 últimas respostas (60%) com o histórico inteiro (40%). 3 acertos no mesmo dia não contam mais como “assunto recuperado”: precisam estar em pelo menos 2 dias diferentes. E o assunto recuperado não some: depois de 14 dias sem aparecer, volta em 4 questões espaçadas (🩺 check-up). Com 3 certas, o próximo check-up fica para o dobro do prazo (28, 56… até 120 dias); com menos, o assunto volta a aparecer com mais frequência.',
 +      aplicar(){const a=semAjustes();a.memoriaLonga={desde:today()};semGravarAjustes(a);semanaEvento('Memória longa do erro ligada');}});
 +  }
 +  R.pausadasPrograma.forEach(m=>{
@@ -467,11 +564,26 @@ index 0000000..0954c0b
 +      ${bloco('▲ Melhoraram',R.melhorou.slice(0,6),o=>`${semAss(o)} — ${semPct(o.antes)} → <b>${semPct(o.agora)}</b>`,'Nenhuma alta de 20 pontos ou mais.')}
 +      ${bloco('🆕 Nunca vistos com mais peso',R.nuncaLista.slice(0,8),o=>`${semAss(o)} — ${o.n} questões de banca`,'Você já viu todos os assuntos com questão de banca.')}
 +    </div>
++    ${semCheckupHtml()}
 +    ${dec.fila.length?`<div class="card sem-card"><div class="sem-h">🗂️ Na fila para as próximas semanas</div><ul class="sem-ul">${dec.fila.map(c=>'<li>'+esc(c.titulo)+'</li>').join('')}</ul></div>`:''}
 +    <div class="sem-muted" style="margin:10px 2px 24px">Os números vêm do registro de respostas deste aparelho. Computador e celular não se somam.</div>`;
 +  semanaLeituraIA(false);
 +}
 +
++function semCheckupHtml(){
++  if(!semAjustes().memoriaLonga)return'';
++  const C=lerCheckups(),hoje=today(),nome=k=>esc(k.split('§')[1]||k);
++  const teste=Object.entries(C.ass).filter(([,v])=>v.fase==='teste'),espera=Object.entries(C.ass).filter(([,v])=>v.fase==='espera');
++  const ini=semIni(new Date());ini.setDate(ini.getDate()-7);const desde=ymd(ini);
++  const rec=(C.hist||[]).filter(h=>h.dia>=desde&&h.res!=='saiu');
++  const prox=espera.map(([k,v])=>{const f=new Date(v.desde+'T12:00:00');f.setDate(f.getDate()+v.intervalo);return[k,ymd(f)];}).sort((a,b)=>a[1]<b[1]?-1:1);
++  return `<div class="card sem-card"><div class="sem-h">🩺 Check-up dos assuntos recuperados</div>
++    <div style="font-size:13px;line-height:1.7">
++    <b>Em teste agora (${teste.length}):</b> ${teste.map(([k])=>nome(k)).join(', ')||'—'}<br>
++    <b>Aguardando (${espera.length}):</b> ${prox.slice(0,8).map(([k,d])=>nome(k)+' <span class="sem-muted">('+semFmt(d)+')</span>').join(', ')||'—'}${prox.length>8?' …':''}<br>
++    <b>Resultados nas 2 últimas semanas:</b> ${rec.map(h=>nome(h.k)+' '+(h.res==='passou'?'✅ '+h.ok+'/4':'❌ '+h.ok+'/4')).join(', ')||'—'}
++    </div></div>`;
++}
 +// ---------- avisos fora da tela ----------
 +function semanaBadge(){
 +  const b=document.getElementById('semana-badge');if(!b)return;
