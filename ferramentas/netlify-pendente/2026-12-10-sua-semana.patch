@@ -270,7 +270,7 @@ index 77a5c3f..0b1f39b 100644
  async function perfilRenderCard(){
 diff --git a/js/semana.js b/js/semana.js
 new file mode 100644
-index 0000000..deaf963
+index 0000000..b9fd9a5
 --- /dev/null
 +++ b/js/semana.js
 @@ -0,0 +1,403 @@
@@ -433,7 +433,7 @@ index 0000000..deaf963
 +  if(!aj.memoriaLonga){
 +    const ex=R.falsoResolvido.slice(0,3).map(o=>o.a.subtema).join(', ');
 +    out.push({id:'memoria_longa',titulo:'Ligar a memória longa do erro e o check-up dos assuntos recuperados?',
-+      porque:R.falsoResolvido.length?`${R.falsoResolvido.length} assunto${R.falsoResolvido.length>1?'s parecem resolvidos':' parece resolvido'} pelas últimas respostas, mas o histórico é fraco (ex.: ${ex}). Hoje o site olha só as 10 últimas respostas de cada assunto e esquece o resto.`:'Hoje o site olha só as 10 últimas respostas de cada assunto e esquece o resto; e assunto recuperado quase some da fila, sem teste de tempos em tempos.',
++      porque:R.falsoResolvido.length?`${R.falsoResolvido.length} assunto${R.falsoResolvido.length>1?'s parecem resolvidos':' parece resolvido'} pelas últimas respostas, mas o histórico é fraco (ex.: ${ex}). Hoje o site olha só as 10 últimas respostas de cada assunto e esquece o resto.`:'Hoje, quando o assunto tem 5 ou mais respostas registradas, o erro dele é medido só pelas 10 últimas, e o histórico fica de fora. E o assunto recuperado perde prioridade: volta só quando cada questão vence no SM-2, sem um teste do assunto de tempos em tempos.',
 +      efeito:'O erro do assunto passa a misturar as 10 últimas respostas (60%) com o histórico inteiro (40%). 3 acertos no mesmo dia não contam mais como “assunto recuperado”: precisam estar em pelo menos 2 dias diferentes. E o assunto recuperado não some: depois de 45 dias sem aparecer, volta em 4 questões espaçadas (🩺 check-up). Com 3 certas, o próximo check-up fica para o dobro do prazo (90 e depois 180 dias); com menos, o assunto volta a aparecer com mais frequência.',
 +      aplicar(){const a=semAjustes();a.memoriaLonga={desde:today()};semGravarAjustes(a);semanaEvento('Memória longa do erro ligada');}});
 +  }
@@ -678,7 +678,7 @@ index 0000000..deaf963
 +  setTimeout(()=>{try{if(typeof questions!=='undefined'&&questions.length)semanaResumoAuto(false);}catch(e){}},6000);
 +})();
 diff --git a/sw.js b/sw.js
-index 2de02a4..5f30a84 100644
+index 2de02a4..8c1a829 100644
 --- a/sw.js
 +++ b/sw.js
 @@ -3,10 +3,10 @@
@@ -686,7 +686,7 @@ index 2de02a4..5f30a84 100644
  // atualização publicada chega sem precisar limpar nada); sem internet, usa a última
  // cópia guardada. Os DADOS de estudo não passam por aqui — vivem no IndexedDB.
 -const CACHE = 'questia-v35';
-+const CACHE = 'questia-v38';
++const CACHE = 'questia-v39';
  const ESSENCIAIS = [
    './', './index.html', './css/style.css',
 -  './js/caixinhas.js', './js/app.js', './js/lupa.js', './js/variante.js', './js/leiseca.js', './js/perfil.js', './js/calculadora-revisao.js', './js/dashboard.js', './js/formulas.js',
