@@ -333,6 +333,7 @@ async function renderSemana(){
       <div class="card sem-card"><div class="sem-h">🧠 Leitura do estrategista</div><div id="semana-ia"></div></div>
     </div>
     ${ativos.length?`<div class="card sem-card"><div class="sem-h">⚙️ Ligado por decisão</div><ul class="sem-ul">${ativos.map(a=>'<li>'+a+'</li>').join('')}</ul></div>`:''}
+    ${semExportarHtml()}
     ${semDetalhesHtml(R)}
     <div class="sem-muted" style="margin:10px 2px 24px">Números do registro de respostas deste aparelho. Esta tela abre sozinha na tela Estudar na primeira visita de cada semana.</div>`;
   semanaLeituraIA(false);
@@ -371,6 +372,39 @@ function semCheckupHtml(){
     <b>Aguardando (${espera.length}):</b> ${prox.slice(0,8).map(([k,d])=>nome(k)+' <span class="sem-muted">('+semFmt(d)+')</span>').join(', ')||'—'}${prox.length>8?' …':''}<br>
     <b>Resultados nas 2 últimas semanas:</b> ${rec.map(h=>nome(h.k)+' '+(h.res==='passou'?'✅ '+h.ok+'/4':'❌ '+h.ok+'/4')).join(', ')||'—'}
     </div></div>`;
+}
+
+// ---------- caderno de erros: exportar para o Claude (10/12) ----------
+// Gera questia-erros-AAAA-MM-DD.json com as últimas questões erradas (pela alternativa clicada;
+// sem clique, nota 0), sem repetir questão. O Anderson manda o arquivo no chat e o Claude devolve
+// o PDF de correção agrupado por lacuna. "marcada" fica null até o site gravar a alternativa clicada.
+function semTexto(h){const d=document.createElement('div');d.innerHTML=String(h||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|div|li|tr)>/gi,'\n');return d.textContent.replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n').trim();}
+async function semanaExportarErros(modo){
+  const L=(await lerLog()).sort((a,b)=>b.ts-a.ts),porId=new Map(questions.map(q=>[q.id,q]));
+  const limTs=modo==='7d'?Date.now()-7*86400000:0,vistos=new Set(),itens=[];
+  const errosNoRegistro=new Map();
+  L.forEach(r=>{if(r.acertouClique===false||(r.acertouClique==null&&r.nota===0))errosNoRegistro.set(r.qid,(errosNoRegistro.get(r.qid)||0)+1);});
+  for(const r of L){
+    if(limTs&&r.ts<limTs)break;
+    if(!(r.acertouClique===false||(r.acertouClique==null&&r.nota===0)))continue;
+    if(vistos.has(r.qid))continue;const q=porId.get(r.qid);if(!q)continue;vistos.add(r.qid);
+    itens.push({id:q.id,dia:r.dia,disciplina:disciplinaDaMateria(q.materia,q.subtema),materia:(q.materia||'').trim(),subtema:(q.subtema||'').trim(),
+      banca:q.banca||'',origem:q.origem||'',vezes_errada:errosNoRegistro.get(q.id)||1,acertos:q.acertos||0,erros:q.erros||0,
+      questao:semTexto(q.questao),alternativas:(q.alternativas||[]).map(semTexto),gabarito:typeof indiceGabarito==='function'?indiceGabarito(q):q.gabarito,
+      gabarito_texto:semTexto(q.gabTexto),comentario:semTexto(q.comentario),marcada:(r.marcada===undefined?null:r.marcada)});
+    if(modo==='20'&&itens.length>=20)break;
+  }
+  if(!itens.length){notify('Nenhum erro no período.','err');return;}
+  const dados={tipo:'questia-erros',versao:1,gerado:new Date().toISOString(),perfil:perfilAtivo(),periodo:modo==='7d'?'últimos 7 dias':'últimos 20 erros',itens};
+  const blob=new Blob([JSON.stringify(dados,null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='questia-erros-'+today()+'.json';
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
+  notify(`✓ ${itens.length} erros exportados. Mande o arquivo para o Claude no chat.`,'ok');
+}
+function semExportarHtml(){
+  return `<div class="card sem-card"><div class="sem-h">📦 Caderno de erros</div>
+    <div style="font-size:13px;line-height:1.55">Baixa um arquivo com suas questões erradas (enunciado, alternativas, gabarito e comentário). Mande o arquivo para o Claude no chat e ele devolve o PDF de correção.</div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="semanaExportarErros('20')">Últimos 20 erros</button><button class="btn btn-outline btn-sm" onclick="semanaExportarErros('7d')">Erros dos últimos 7 dias</button></div></div>`;
 }
 // ---------- avisos fora da tela ----------
 function semanaBadge(){
