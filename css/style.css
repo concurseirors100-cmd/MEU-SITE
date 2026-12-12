@@ -192,6 +192,9 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--ink);min-h
 .alt-btn.marcada .alt-letter{background:var(--accent2);color:#fff;border-color:var(--accent2)}
 .alt-btn.descartada{opacity:.4;background:var(--bg)}
 .alt-btn.descartada>div:last-child{text-decoration:line-through}
+/* Cabeçalho do quadro no fim do enunciado (alternativa = linha da tabela): alinhado
+   às células das alternativas — borda 1,5 + padding 18 + letra 28 + gap 14 à esquerda. */
+.fc-question .quadro-cab{width:calc(100% - 81px)!important;margin-left:61.5px!important}
 .alt-confirm-btn{padding:10px 26px;border-radius:10px;border:none;background:var(--accent2);color:#fff;font-family:'Outfit',sans-serif;font-weight:700;font-size:13px;cursor:pointer;transition:all .15s;text-transform:uppercase;letter-spacing:.5px}
 @media (hover:hover){.alt-confirm-btn:hover:not(:disabled){background:#1d4ed8;transform:translateY(-1px)}}
 .alt-confirm-btn:disabled{opacity:.4;cursor:not-allowed;background:var(--border2)}
@@ -499,6 +502,7 @@ body{font-family:'Outfit',sans-serif;background:var(--bg);color:var(--ink);min-h
   .fc-body{padding:20px 16px}
   .fc-question{font-size:15px}
   .alt-btn{padding:12px 12px;gap:10px;font-size:14px}
+  .fc-question .quadro-cab{width:calc(100% - 65px)!important;margin-left:51.5px!important}
   .fc-answer-box{padding:16px}
   .rating-row{gap:5px}
   .r-btn{padding:11px 2px;font-size:10.5px;letter-spacing:0}

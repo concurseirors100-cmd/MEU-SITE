@@ -842,29 +842,84 @@ function extrairFormulasTec(texto){
   });
   return{texto:out.join('\n\n'),formulas};
 }
-// ===== ALTERNATIVA QUE É LINHA DE TABELA (07/11) =====
+// ===== ALTERNATIVA QUE É LINHA DE TABELA (07/11; ampliado em 11/12) =====
 // Questões em que o enunciado termina num cabeçalho de quadro ("Sujeito Passivo |
 // Alíquota | Sujeito Passivo | Alíquota") e cada alternativa preenche as colunas: o
 // import perdeu os "|" da alternativa ("A DIFAL B Al"). Se a alternativa tem
 // exatamente tantos termos curtos quanto o quadro tem colunas, ela vira uma linha.
+// 11/12: o cabeçalho também pode vir como rótulos soltos, um por linha, no fim do
+// enunciado ("**(I)**" / "**(II)**" / "**(III)**", #2163755), e a alternativa pode
+// trazer as células separadas por "|" (células de várias palavras, como "lei vigente
+// em 2019"). Quando o quadro vale, o cabeçalho é desenhado como tabela acima das
+// alternativas, em vez de ficar como rótulos soltos no fim do enunciado.
 const _colsFinalCache=new Map();
-function colunasDoQuadroFinal(q){
+// Rótulos soltos no fim do enunciado: 2 a 8 linhas curtas, sem pontuação final e sem
+// "=" (as linhas "e⁻¹ = 0,37" de dica de cálculo não são cabeçalho), logo depois de
+// uma linha que anuncia o quadro (termina em ":" ou fala em respectivamente/quadro/
+// tabela/a seguir). Só passa a valer se TODAS as alternativas tiverem o mesmo nº de células.
+function _cabecalhoSoltoFinal(texto){
+  const L=String(texto||'').split('\n');
+  let i=L.length-1;const rot=[];
+  while(i>=0){
+    const t=L[i].replace(/\u00a0/g,' ').trim();
+    if(!t){i--;continue;}
+    const s=t.replace(/\*+/g,'').trim();
+    if(s&&s.length<=30&&!/\|/.test(t)&&!/=/.test(s)&&!/[.:;?!,]$/.test(s)){rot.unshift(t);i--;}
+    else break;
+  }
+  if(rot.length<2||rot.length>8||i<0)return null;
+  const ant=L[i].replace(/\u00a0/g,' ').replace(/\*+/g,'').trim();
+  if(!/:$/.test(ant)&&!/(respectivamente|quadro|tabela|a seguir)/i.test(ant))return null;
+  return{rotulos:rot,resto:L.slice(0,i+1).join('\n').replace(/\s+$/,'')};
+}
+function _quadroFinal(q){
   if(_colsFinalCache.has(q.id))return _colsFinalCache.get(q.id);
   const L=String(q.questao||'').split('\n').map(l=>l.trim()).filter(Boolean);
   const ult=L[L.length-1]||'';
-  const n=/\|/.test(ult)?ult.split(/\s*\|\s*/).filter(x=>x!=='').length:0;
-  _colsFinalCache.set(q.id,n);return n;
+  let r=null;
+  if(/\|/.test(ult)){
+    const cab=ult.split(/\s*\|\s*/).filter(x=>x!=='');
+    // Se a linha de cima também é de tabela, a última linha é o fim de um quadro de
+    // dados: as colunas valem para a alternativa, mas o enunciado fica como está.
+    const isolada=!/\|/.test(L[L.length-2]||'');
+    if(cab.length>=2){const idx=String(q.questao).lastIndexOf(ult);r={n:cab.length,rotulos:cab,resto:String(q.questao).slice(0,idx).replace(/\s+$/,''),noTexto:!isolada};}
+  }else{
+    const s=_cabecalhoSoltoFinal(q.questao);
+    if(s)r={n:s.rotulos.length,rotulos:s.rotulos,resto:s.resto};
+  }
+  if(r&&!(q.alternativas||[]).every(a=>_okAltQuadro(_partesAlt(a),r.n)))r=null;
+  _colsFinalCache.set(q.id,r);return r;
 }
-function _partesAlt(t){t=String(t||'').trim();return /\|/.test(t)?t.split(/\s*\|\s*/):t.split(/\s+/);}
+function colunasDoQuadroFinal(q){const r=_quadroFinal(q);return r?r.n:0;}
+function _partesAlt(t){t=String(t||'').trim();
+  if(/\|/.test(t)){const p=t.split(/\s*\|\s*/);p.pipe=true;return p;}
+  return t.split(/\s+/);}
+// Com "|" explícito a célula pode ter várias palavras; sem ele, cada palavra é uma
+// célula e precisa ser curta e não ser palavra de ligação ("I e II", "apenas III"
+// continuam como texto). Minúsculas: "A"/"B" maiúsculos são rótulos (empresa A).
+const _LIG_QUADRO=/^(e|a|o|ou|de|do|da|apenas|somente|nem|com|sem)$/;
+function _okAltQuadro(p,n){
+  if(p.length!==n)return false;
+  return p.pipe?p.every(x=>x&&x.length<=120):p.every(x=>x&&x.length<=18&&!_LIG_QUADRO.test(x));
+}
+const _celQuadro=s=>esc(s)
+  .replace(/\*\*\*([^*]{1,200}?)\*\*\*/g,'<strong><em>$1</em></strong>')
+  .replace(/\*\*([^*]{1,200}?)\*\*/g,'<strong>$1</strong>')
+  .replace(/(^|[^*])\*([^*]{1,200}?)\*(?!\*)/g,'$1<em>$2</em>');
+const _TD_QUADRO='border:1px solid var(--border2);padding:5px 8px;text-align:center;font-size:13px';
 function altComoLinhaDeTabela(q,txt){
-  const n=colunasDoQuadroFinal(q);if(n<2)return null;
-  // vale só se TODAS as alternativas têm n termos curtos e nenhum é palavra de ligação
-  // ("I e II", "apenas III" continuam como texto)
-  const LIG=/^(e|a|o|ou|de|do|da|apenas|somente|nem|com|sem)$/; // minúsculas: "A"/"B" maiúsculos são rótulos (empresa A)
-  const ok=p=>p.length===n&&p.every(x=>x&&x.length<=18&&!LIG.test(x));
-  if(!(q.alternativas||[]).every(a=>ok(_partesAlt(a))))return null;
-  const partes=_partesAlt(txt);if(!ok(partes))return null;
-  return '<table style="border-collapse:collapse;width:100%;table-layout:fixed"><tr>'+partes.map(p=>'<td style="border:1px solid var(--border2);padding:5px 8px;text-align:center;font-size:13px">'+esc(p)+'</td>').join('')+'</tr></table>';
+  if(!_quadroFinal(q))return null;
+  const partes=_partesAlt(txt);
+  return '<table style="border-collapse:collapse;width:100%;table-layout:fixed"><tr>'+partes.map(p=>'<td style="'+_TD_QUADRO+'">'+_celQuadro(p)+'</td>').join('')+'</tr></table>';
+}
+// Enunciado do cartão: quando o quadro vale, o cabeçalho sai do texto e vira uma
+// linha de tabela no fim (antes ficava como rótulos soltos ou "a | b | c" cru).
+function enunciadoComQuadro(q){
+  const r=_quadroFinal(q);
+  if(!r||r.noTexto)return formatQuestionText(q.questao);
+  const cab='<table class="quadro-cab" style="border-collapse:collapse;width:100%;table-layout:fixed;margin:12px 0 2px"><tr>'
+    +r.rotulos.map(p=>'<th style="'+_TD_QUADRO+';font-weight:700;background:var(--surface2,transparent)">'+_celQuadro(p.replace(/\*+/g,'').trim())+'</th>').join('')+'</tr></table>';
+  return formatQuestionText(r.resto)+cab;
 }
 function formatQuestionText(text){
   if(!text)return'';
@@ -2640,7 +2695,7 @@ function showCard(){
   renderNotaQuestao(q,false);
   const favBtn=document.getElementById('fc-fav-btn');
   if(favBtn){favBtn.textContent=q.favorita?'★':'☆';favBtn.style.color=q.favorita?'var(--yellow-text)':'var(--muted)';favBtn.title=q.favorita?'Remover dos favoritos':'Favoritar — leve preferência na fila, sem furar o agendamento do SM-2';}
-  document.getElementById('fc-q').innerHTML=formatQuestionText(q.questao);
+  document.getElementById('fc-q').innerHTML=enunciadoComQuadro(q);
   document.getElementById('fc-alts').innerHTML=shuffled.map((alt,i)=>`<button class="alt-btn" onclick="marcarAlternativa(${i})" ondblclick="descartarAlternativa(${i})" id="alt-${i}" data-orig="${String.fromCharCode(65+(alt.orig||0))}"><div class="alt-letter">${String.fromCharCode(65+i)}</div><div style="flex:1">${altComoLinhaDeTabela(q,alt.txt)||formatQuestionText(alt.txt)}</div></button>`).join('');
   altSelecionada=null;
   const confirmWrap=document.getElementById('alt-confirm-wrap');
