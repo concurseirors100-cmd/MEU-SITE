@@ -92,6 +92,35 @@ async function perfilRenderCard(){
     <table class="lupa-tab"><thead><tr><th>Disciplina</th><th>Sua média</th><th>Últimas ${PERF_ALARME_N}</th><th>Esta semana</th><th>Situação</th></tr></thead><tbody>
       ${st.map(s=>`<tr><td>${esc(s.n)}</td><td>${s.base===null?'—':s.base+'%'}</td><td>${s.recente===null?'—':s.recente+'% <small>('+s.nUlt+')</small>'}</td><td>${s.nSemana}</td><td class="${s.alarme?'ruim':'bom'}">${s.alarme?'🚨 alarme — fila normal':s.nUlt<PERF_ALARME_N?'ok (poucos dados p/ alarme)':'ok'}</td></tr>`).join('')}
     </tbody></table>`:''}
+    ${p==='rfb_at'?(()=>{const r=perfilSuspensasDoPrograma();return r.total?`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border:1px solid var(--border);border-radius:8px">
+      <span style="font-size:12.5px">⏸ <b>${r.total}</b> questões suspensas estão no programa do Analista (${r.lista.slice(0,4).map(([n,c])=>esc(n)+' '+c).join(' · ')}${r.lista.length>4?' …':''}).</span>
+      <button class="btn btn-outline btn-sm" onclick="perfilReativarPrograma()">▶ Reativar as suspensas do programa</button></div>`:'';})():''}
     ${p==='rfb_at'?(()=>{const noProg=[...materiasPausadas()].filter(m=>{const d=entradaEdital(m,'');return d&&!d.man&&!d.todas&&d.pts>=10;});return noProg.length?`<div style="font-size:12px;margin-top:10px">⚠️ Pausadas por você e que estão no programa do Analista: <b>${noProg.map(esc).join(', ')}</b>. Despause no Banco/Estudar se quiser que entrem na fila.</div>`:'';})():''}
     <div style="font-size:11.5px;color:var(--muted);margin-top:10px">Pausadas pelo perfil (${foraN.size}): ${[...foraN].sort().map(esc).join(', ')||'—'}.</div>`:''}`;
+}
+
+// 13/12 (Anderson): reativar de uma vez as questões SUSPENSAS que caem no programa do Analista
+// (entrada do perfil RFB que não é "fora": peso mínimo/manutenção). Serviço Social de saúde,
+// ICMS, Auditoria etc. continuam suspensos. Pausa por matéria (materiasPausadas) não é mexida.
+function perfilSuspensasDoPrograma(){
+  const por=new Map();let total=0;
+  if(perfilAtivo()!=='rfb_at')return{total,lista:[],ids:[]};
+  const ids=[];
+  questions.forEach(q=>{
+    if(!q.suspensa)return;
+    const d=entradaEdital(q.materia,q.subtema);
+    if(!d||d.fora||d.man||d.todas)return;
+    por.set(d.n,(por.get(d.n)||0)+1);total++;ids.push(q.id);
+  });
+  return{total,ids,lista:[...por.entries()].sort((a,b)=>b[1]-a[1])};
+}
+function perfilReativarPrograma(){
+  const r=perfilSuspensasDoPrograma();
+  if(!r.total){notify('Nenhuma questão suspensa do programa do Analista','ok');return;}
+  if(!confirm(`Reativar ${r.total} questões suspensas que estão no programa do Analista RFB?\n\n${r.lista.map(([n,c])=>'• '+n+': '+c).join('\n')}\n\nElas voltam à fila e à Meta com o histórico intacto. As suspensas de fora do programa continuam suspensas. Dá para suspender de novo pelo Banco.`))return;
+  const alvo=new Set(r.ids.map(String));
+  questions.forEach(q=>{if(alvo.has(String(q.id)))q.suspensa=false;});
+  save();updateSidebar();renderMeta();initStudy();
+  try{if(typeof semanaEvento==='function')semanaEvento('Reativadas '+r.total+' suspensas do programa do Analista');}catch(e){}
+  notify(`▶ ${r.total} questões do programa reativadas`,'ok');
 }
