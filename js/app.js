@@ -2433,7 +2433,7 @@ function intercalar(a,b){
 // já medidos). Devolve null quando não há medição — sem dado não há o que proteger.
 function projecaoProva(P){
   try{
-    const {linhas}=dadosMeta();
+    const linhas=linhasDaNota(dadosMeta().linhas);
     const cd=linhas.filter(d=>d.p===P&&d.taxa!==null);
     const ptsC=cd.reduce((a,d)=>a+d.pts,0);
     if(!ptsC)return null;
@@ -3543,6 +3543,9 @@ const EDITAL_SEFAZ=[
 // Finanças Públicas) foi só no programa de Auditor; no Analista, Finanças Públicas fica dentro de
 // Administração Geral e Pública (funções do Estado e receitas). Pesos = nº de questões do edital
 // 2022 (mesmas 11 disciplinas, 140 questões); trocar pelos do edital quando sair.
+// 13/12: Prev. importado (Serviço Social de seguridade e art. 337-A do CP entram em Trib. e Prev.),
+// TI Redes/Eng. de Software (caderno de Fluência) em Fluência, Rel. Internacionais em Aduaneira.
+// "fora" = não cai na prova: fica fora da nota da aba Meta (módulos, ver metaProvasCfg).
 // "so" = só os subtemas daquela matéria que casam com a expressão entram na disciplina; o resto
 // da matéria cai na próxima entrada que a aceite (a ordem importa). Matérias fora do programa
 // ficam com peso mínimo (Anderson, 06/12): Contabilidade avançada com peso 3 (serve aos outros
@@ -3551,6 +3554,9 @@ const EDITAL_SEFAZ=[
 const RE_RFB_FIN_PUBLICAS=/Fun[cç][õo]es do (Governo|Estado)|Bens P[úu]blicos|Externalidade|Assim[ée]tric|Falhas? de Mercado|Tributa[cç][ãa]o|Incid[êe]ncia Tribut|Receita|Federalismo|Financiamento/i;
 const RE_RFB_CONTAB_AVANCADA=/Valor Recuper[áa]vel|Investimentos Avaliados|Equival[êe]ncia|Instrumentos Financeiros|Arrendamento|CPC 02|Propriedades? para Investimento|[ÍI]ndices|An[áa]lise|Deb[êe]ntures|Valor Justo|Goodwill|Combina[cç][ãa]o de Neg|Subven[cç][ãa]o|Consolid|CPC 23|Mantido para Venda|Convers[ãa]o|Pagamento Baseado/i;
 const RE_RFB_ICMS_ISS=/ICMS|LC n[ºo] ?87|87\/1996|LC n[ºo] ?116|116\/2003|160\/2017|LC n[ºo] ?24\b|24\/1975|CONFAZ|Conv[êe]nio|Compensa[cç][ãa]o de Eventual Redu/i;
+// 13/12: Previdenciário importado do TEC veio com Serviço Social (seguridade/previdência) e o
+// art. 337-A do CP; só esses subtemas entram em Trib. e Previdenciário.
+const RE_RFB_SEGURIDADE=/Seguridade|Previd[êe]nci|337-A/i;
 const naoCasa=re=>({test:s=>!re.test(s||'')});
 const EDITAL_RFB_AT=[
  {"n":"Língua Portuguesa","p":"I","pts":15,"sR":0,"sA":0,"m":["Língua Portuguesa (Português)"]},
@@ -3559,16 +3565,16 @@ const EDITAL_RFB_AT=[
  {"n":"Direito Constitucional","p":"I","pts":14,"sR":0,"sA":0,"m":["Direito Constitucional (CF/1988 e Doutrina)","Direito Constitucional"]},
  {"n":"Direito Administrativo","p":"I","pts":12,"sR":0,"sA":0,"m":["Direito Administrativo (Doutrina e Leis Federais)","Direito Administrativo","LGPD"]},
  {"n":"Administração Geral e Pública e Finanças Públicas","p":"I","pts":10,"sR":0,"sA":0,"m":["Administração Geral e Pública","Gestão de Projetos (PMBOK)","Economia e Finanças Públicas"],"so":{"Economia e Finanças Públicas":RE_RFB_FIN_PUBLICAS}},
- {"n":"Fluência em Dados","p":"I","pts":15,"sR":0,"sA":0,"m":["TI - Banco de Dados","Banco de Dados","TI - Segurança da Informação","Segurança da Informação","TI - Ciência de Dados e Inteligência Artificial","Governança de Dados","Informática"]},
+ {"n":"Fluência em Dados","p":"I","pts":15,"sR":0,"sA":0,"m":["TI - Banco de Dados","Banco de Dados","TI - Segurança da Informação","Segurança da Informação","TI - Ciência de Dados e Inteligência Artificial","Governança de Dados","Informática","TI - Redes de Computadores","TI - Engenharia de Software"]},
  {"n":"Contabilidade Geral","p":"II","pts":10,"sR":0,"sA":0,"m":["Contabilidade Geral","Contabilidade"],"so":{"Contabilidade Geral":naoCasa(RE_RFB_CONTAB_AVANCADA),"Contabilidade":naoCasa(RE_RFB_CONTAB_AVANCADA)}},
- {"n":"Direito Tributário e Previdenciário","p":"II","pts":16,"sR":0,"sA":0,"m":["Direito Tributário","Direito Previdenciário"]},
+ {"n":"Direito Tributário e Previdenciário","p":"II","pts":16,"sR":0,"sA":0,"m":["Direito Tributário","Direito Previdenciário","Serviço Social","Direito Penal"],"so":{"Serviço Social":RE_RFB_SEGURIDADE,"Direito Penal":RE_RFB_SEGURIDADE}},
  {"n":"Legislação Tributária","p":"II","pts":14,"sR":0,"sA":0,"m":["Legislação Tributária Federal","Reforma Tributária"],"so":{"Legislação Tributária Federal":naoCasa(RE_RFB_ICMS_ISS)}},
- {"n":"Legislação Aduaneira","p":"II","pts":14,"sR":0,"sA":0,"m":["Legislação Aduaneira","Zona Franca de Manaus"],"so":{"Zona Franca de Manaus":naoCasa(RE_RFB_ICMS_ISS)}},
+ {"n":"Legislação Aduaneira","p":"II","pts":14,"sR":0,"sA":0,"m":["Legislação Aduaneira","Zona Franca de Manaus","Relações Internacionais e Comércio Internacional"],"so":{"Zona Franca de Manaus":naoCasa(RE_RFB_ICMS_ISS)}},
  // fora do programa de Analista — peso mínimo
- {"n":"Contabilidade avançada (outros concursos)","p":"II","pts":3,"sR":0,"sA":0,"m":["Contabilidade Geral","Contabilidade","Contabilidade de Custos","Análise de Demonstrações Contábeis"]},
- {"n":"Economia (micro e macro)","p":"I","pts":2,"man":true,"sR":0,"sA":0,"m":["Economia e Finanças Públicas"]},
- {"n":"ICMS, ISS e legislação estadual/municipal","p":"II","pts":2,"man":true,"sR":0,"sA":0,"m":["Legislação Tributária Federal","Zona Franca de Manaus","Legislação Tributária dos Estados e do Distrito Federal","Legislação Tributária dos Municípios","LTM (Manaus)","Direito Tributário Municipal"]},
- {"n":"Outras matérias (fora do programa)","p":"II","pts":2,"man":true,"todas":true,"sR":0,"sA":0,"m":["Direito Civil","Direito Empresarial (Comercial)","Auditoria Privada","Auditoria Governamental e Controle","AFO, Direito Financeiro e Contabilidade Pública","Matemática Financeira","Direito Digital"]}
+ {"n":"Contabilidade avançada (outros concursos)","p":"II","pts":3,"fora":true,"sR":0,"sA":0,"m":["Contabilidade Geral","Contabilidade","Contabilidade de Custos","Análise de Demonstrações Contábeis"]},
+ {"n":"Economia (micro e macro)","p":"I","pts":2,"man":true,"fora":true,"sR":0,"sA":0,"m":["Economia e Finanças Públicas"]},
+ {"n":"ICMS, ISS e legislação estadual/municipal","p":"II","pts":2,"man":true,"fora":true,"sR":0,"sA":0,"m":["Legislação Tributária Federal","Zona Franca de Manaus","Legislação Tributária dos Estados e do Distrito Federal","Legislação Tributária dos Municípios","LTM (Manaus)","Direito Tributário Municipal"]},
+ {"n":"Outras matérias (fora do programa)","p":"II","pts":2,"man":true,"fora":true,"todas":true,"sR":0,"sA":0,"m":["Direito Civil","Direito Empresarial (Comercial)","Auditoria Privada","Auditoria Governamental e Controle","AFO, Direito Financeiro e Contabilidade Pública","Matemática Financeira","Direito Digital"]}
 ];
 if(perfilAtivo()==='sefaz')EDITAL.splice(0,EDITAL.length,...EDITAL_SEFAZ);
 else if(perfilAtivo()==='rfb_at')EDITAL.splice(0,EDITAL.length,...EDITAL_RFB_AT);
@@ -3579,6 +3585,23 @@ function entradaEdital(materia,subtema){
   return EDITAL.find(d=>d.m.includes(m)&&(!d.so||!d.so[m]||d.so[m].test(s)))||EDITAL.find(d=>d.todas)||null;
 }
 const META_PADRAO={alvo:0.80,pisoProva:0.60};
+// 13/12 (Anderson): aba Meta no formato do ISS Manaus também para o Analista RFB. Lá as provas
+// são os dois MÓDULOS do edital 2022 (mínimo de 50% em cada um e nenhuma disciplina zerada), e
+// os pontos são o nº de questões de 2022 com as matérias no módulo do programa provisório:
+// Const. e Adm. no I, Contabilidade no II (86 + 54 = 140). Entradas "fora" (peso mínimo e
+// manutenção) ficam fora da nota: não caem na prova.
+function metaProvasCfg(){
+  if(perfilAtivo()==='rfb_at'){
+    const soma=P=>EDITAL.filter(d=>d.p===P&&!d.fora).reduce((a,d)=>a+d.pts,0);
+    return{rot:'Módulo',nomes:{I:'Conhecimentos básicos',II:'Conhecimentos específicos'},qtd:{I:soma('I'),II:soma('II')},
+      piso:0.5,ptsSaoQuestoes:true,concurso:'do programa do Analista RFB',
+      regra:'O edital de 2022 exigia <strong>no mínimo 50% de acerto em CADA módulo</strong> e nota maior que zero em todas as disciplinas. Um módulo bom não salva o outro. Até sair o edital novo, valem essa regra e o nº de questões de 2022, com Constitucional e Administrativo no Módulo I e Contabilidade no Módulo II, como no programa provisório.'};
+  }
+  return{rot:'Prova',nomes:{I:'',II:''},qtd:{I:90,II:70},piso:null,ptsSaoQuestoes:false,concurso:'do edital do ISS Manaus',
+    regra:'O edital exige <strong>no mínimo 60% dos pontos ponderados em CADA prova</strong> e nota maior que zero em cada disciplina. Não há compensação entre as duas: ficar abaixo do piso numa delas elimina, mesmo com nota alta na outra.'};
+}
+// Linhas que entram na nota da Meta (as "fora" do perfil RFB não caem na prova).
+function linhasDaNota(linhas){return linhas.filter(d=>!d.fora);}
 // Matéria vazia ("") não conta como fora do edital — é questão sem matéria
 // identificada (falha de import), não questão de outro concurso; suspender ela
 // escondia um problema de parsing em vez de mostrar.
@@ -4047,12 +4070,16 @@ async function questoesForcadasPorCobertura(){
 // A projeção usa SÓ questões de banca respondidas dentro do QuestIA. Questão
 // gerada por IA não mede dificuldade de banca, então não entra na nota prevista.
 function metaCfg(){
-  try{return Object.assign({},META_PADRAO,JSON.parse(localStorage.getItem('questia_meta')||'{}'));}
-  catch(e){return Object.assign({},META_PADRAO);}
+  let c;
+  try{c=Object.assign({},META_PADRAO,JSON.parse(localStorage.getItem('questia_meta')||'{}'));}
+  catch(e){c=Object.assign({},META_PADRAO);}
+  // 13/12: o piso é regra do edital, não preferência: no perfil RFB vale o de cada módulo.
+  const pp=metaProvasCfg();if(pp.piso!==null)c.pisoProva=pp.piso;
+  return c;
 }
 function salvarMetaCfg(c){try{localStorage.setItem('questia_meta',JSON.stringify(c));}catch(e){}}
 function onMetaInput(){
-  const c=metaCfg();
+  let c;try{c=JSON.parse(localStorage.getItem('questia_meta')||'{}');}catch(e){c={};}   // só a meta; o piso vem do perfil
   c.alvo=Math.max(0.3,Math.min(1,(+document.getElementById('meta-alvo').value||80)/100));
   salvarMetaCfg(c);renderMeta();
 }
@@ -4180,7 +4207,8 @@ function dadosMeta(){
 function renderMeta(){
   const wrap=document.getElementById('meta-body');if(!wrap)return;
   if(typeof perfilRenderCard==='function')setTimeout(perfilRenderCard,0);
-  const cfg=metaCfg(), {linhas,orfas}=dadosMeta();
+  const cfg=metaCfg(), PC=metaProvasCfg(), dm=dadosMeta(), orfas=dm.orfas, linhas=linhasDaNota(dm.linhas);
+  {const sub=document.getElementById('meta-sub');if(sub)sub.textContent='Onde você está em relação à nota que quer tirar — '+(perfilAtivo()==='rfb_at'?'Analista-Tributário RFB (FGV), pré-edital: pesos de 2022':perfilAtivo()==='sefaz'?'pré-edital SEFAZ (FCC)':'ISS Manaus AFTM, 01/11/2026');}
   const el=document.getElementById('meta-alvo');
   if(el&&document.activeElement!==el)el.value=Math.round(cfg.alvo*100);
   const totalPts=linhas.reduce((a,d)=>a+d.pts,0);
@@ -4196,7 +4224,7 @@ function renderMeta(){
     const ls=linhas.filter(d=>d.p===P), cd=ls.filter(d=>d.taxa!==null);
     const pts=ls.reduce((a,d)=>a+d.pts,0), ptsC=cd.reduce((a,d)=>a+d.pts,0);
     const proj=cd.reduce((a,d)=>a+d.pts*d.taxa,0);
-    return{P,pts,ptsC,cob:ptsC/pts,taxa:ptsC>0?proj/ptsC:null,qtd:P==='I'?90:70};
+    return{P,pts,ptsC,cob:ptsC/pts,taxa:ptsC>0?proj/ptsC:null,qtd:PC.qtd[P]};
   });
 
   const cor=t=>t===null?'var(--muted)':t>=cfg.alvo?'var(--green)':t>=cfg.pisoProva?'var(--yellow)':'var(--accent)';
@@ -4231,7 +4259,12 @@ function renderMeta(){
     <div class="tile-meta" style="background:var(--surface);padding:22px 24px">
       <div style="font-family:'Instrument Serif',serif;font-size:44px;line-height:1;color:${cor(notaProj)}">${pct(notaProj)}</div>
       <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-top:6px">Nota prevista</div>
-      <div style="font-size:12px;color:var(--muted);margin-top:4px">${notaProj===null?'sem dado ainda':'sobre os pontos já medidos'}</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">${notaProj===null?'sem dado ainda':PC.ptsSaoQuestoes?`≈ ${Math.round(notaProj*totalPts)} de ${Math.round(totalPts)} questões`:'sobre os pontos já medidos'}</div>
+    </div>
+    <div class="tile-meta" style="background:var(--surface);padding:22px 24px" title="1ª resposta no site a questões de banca nunca respondidas aqui (pelo clique na alternativa). É a medida mais próxima da prova: o acerto geral inclui revisões de questões que você já viu.">
+      <div id="meta-ined-total" style="font-family:'Instrument Serif',serif;font-size:44px;line-height:1;color:var(--muted)">…</div>
+      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:600;margin-top:6px">Nota em inéditas</div>
+      <div id="meta-ined-total-sub" style="font-size:12px;color:var(--muted);margin-top:4px">lendo o histórico…</div>
     </div>
     <div style="background:var(--surface);padding:22px 24px">
       <div style="font-family:'Instrument Serif',serif;font-size:44px;line-height:1">${Math.round(cfg.alvo*100)}%</div>
@@ -4255,19 +4288,18 @@ function renderMeta(){
   </div>`;
 
   // ---- eliminação por prova ----
-  html+=`<div class="chart-title" style="margin-bottom:6px">⚖️ Piso de eliminação por prova</div>
-   <div style="font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.6">
-     O edital exige <strong>no mínimo 60% dos pontos ponderados em CADA prova</strong> e nota maior que zero em cada disciplina.
-     Não há compensação entre as duas: ficar abaixo do piso numa delas elimina, mesmo com nota alta na outra.
-   </div>
+  html+=`<div class="chart-title" style="margin-bottom:6px">⚖️ Piso de eliminação por ${PC.rot.toLowerCase()}</div>
+   <div style="font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.6">${PC.regra}</div>
    <div style="display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:30px">`;
   provas.forEach(p=>{
     const c=cor(p.taxa);
     const larg=p.taxa===null?0:Math.min(100,p.taxa*100);
     html+=`<div class="card" style="padding:18px 20px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px">
-        <div><strong style="font-size:15px">Prova ${p.P}</strong>
-          <span style="font-size:12px;color:var(--muted)"> · ${p.qtd} questões · ${Math.round(p.pts)} pontos (${Math.round(p.pts/totalPts*100)}% do total)</span></div>
+        <div><strong style="font-size:15px">${PC.rot} ${p.P}${PC.nomes[p.P]?' · '+PC.nomes[p.P]:''}</strong>
+          <span style="font-size:12px;color:var(--muted)"> · ${p.qtd} questões${PC.ptsSaoQuestoes?'':' · '+Math.round(p.pts)+' pontos'} (${Math.round(p.pts/totalPts*100)}% do total)</span>
+          ${PC.ptsSaoQuestoes&&p.taxa!==null?`<div style="font-size:12px;color:var(--ink2);margin-top:3px">≈ <strong>${Math.round(p.taxa*p.qtd)}</strong> de ${p.qtd} acertos · mínimo ${Math.ceil(cfg.pisoProva*p.qtd)}</div>`:''}
+          <div id="meta-ined-${p.P}" style="font-size:12px;color:var(--muted);margin-top:2px"></div></div>
         <div style="font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:700;color:${c}">${pct(p.taxa)}
           <span style="font-size:11px;color:var(--muted);font-weight:400">${p.taxa!==null&&p.taxa<cfg.pisoProva?' · ABAIXO DO PISO':''}</span></div>
       </div>
@@ -4284,12 +4316,17 @@ function renderMeta(){
     </div>`;
   });
   html+=`</div>`;
+  // 13/12: nenhuma disciplina pode zerar. Sem medição = risco que a nota prevista não mostra.
+  {const semMed=linhas.filter(d=>d.taxa===null);
+   if(semMed.length)html+=`<div class="import-warning" style="margin:-14px 0 26px">
+     <strong>Sem nenhuma resposta de banca em ${semMed.length} disciplina${semMed.length>1?'s':''}:</strong> ${semMed.map(d=>esc(d.n)+' ('+Math.round(d.pts)+(PC.ptsSaoQuestoes?' q.':' pts')+')').join(', ')}.
+     Elas não entram na nota prevista, e zerar qualquer disciplina elimina.</div>`;}
 
   // ---- disciplinas ----
   html+=`<div class="chart-title" style="margin-bottom:6px">📋 Disciplina por disciplina</div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:16px">Ordenado por peso na prova. A barra cinza é o histórico do TecConcursos (6 meses atrás), mostrado só como referência — não entra na previsão.</div>`;
   ['II','I'].forEach(P=>{
-    html+=`<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:18px 0 10px">Prova ${P}</div>`;
+    html+=`<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:18px 0 10px">${PC.rot} ${P}${PC.nomes[P]?' · '+PC.nomes[P]:''}</div>`;
     linhas.filter(d=>d.p===P).sort((a,b)=>b.pts-a.pts).forEach(d=>{
       const c=cor(d.taxa);
       html+=`<div style="padding:11px 0;border-bottom:1px solid var(--border)">
@@ -4326,7 +4363,7 @@ function renderMeta(){
     const ativas=m=>questions.filter(q=>(q.materia||'').trim()===m&&!q.suspensa).length;
     html+=`<div class="import-warning" style="margin-top:24px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
-        <strong>${orfas.length} matérias fora do edital do ISS Manaus — ${totalOrf} questões.</strong>
+        <strong>${orfas.length} matérias fora ${PC.concurso} — ${totalOrf} questões.</strong>
         <button class="btn btn-outline btn-sm" onclick="suspenderTodasForaDoEdital()">⏸ Suspender todas de uma vez</button>
       </div>
       Elas não entram na nota prevista (não sei a que disciplina correspondem) mas <em>continuam disputando seu tempo na fila de estudo</em>.
@@ -4341,6 +4378,38 @@ function renderMeta(){
     </div>`;
   }
   wrap.innerHTML=html;
+  metaPreencherIneditas(linhas,PC,cfg);
+}
+// 13/12: nota pelas inéditas (mesma regra do Painel: 1ª resposta no site a questão de banca
+// nunca respondida aqui, pelo clique; sem clique, a nota). Ponderada pelo peso das disciplinas
+// com medição. Lida do log (assíncrono), por isso preenche depois do painel desenhado.
+async function metaPreencherIneditas(linhas,PC,cfg){
+  const put=(id,v)=>{const e=document.getElementById(id);if(e)e.innerHTML=v;};
+  try{
+    if(typeof lerLog!=='function')throw 0;
+    const L=(await lerLog()).filter(x=>x.fonte==='tec').sort((a,b)=>a.ts-b.ts);
+    const porId=new Map(questions.map(q=>[q.id,q]));
+    const nLog=new Map();L.forEach(x=>nLog.set(x.qid,(nLog.get(x.qid)||0)+1));
+    const visto=new Set(),por=new Map();
+    L.forEach(x=>{
+      if(visto.has(x.qid))return;visto.add(x.qid);
+      const q=porId.get(x.qid);if(q&&q.suspensa)return;
+      if(q&&Math.max(0,(q.acertos||0)+(q.erros||0)-nLog.get(x.qid))>0)return;
+      let ok=(x.acertouClique===null||x.acertouClique===undefined)?null:(x.acertouClique?1:0);
+      if(ok===null){if(x.nota===null||x.nota===undefined)return;ok=x.nota!==0?1:0;}
+      const n=disciplinaDaMateria((q?q.materia:x.materia)||'',(q?q.subtema:x.subtema)||'');
+      const o=por.get(n)||{n:0,ok:0};o.n++;o.ok+=ok;por.set(n,o);
+    });
+    const proj=ls=>{const c=ls.filter(d=>(por.get(d.n)||{}).n>0);const pts=c.reduce((a,d)=>a+d.pts,0);
+      return{pts,n:c.reduce((a,d)=>a+por.get(d.n).n,0),t:pts?c.reduce((a,d)=>a+d.pts*por.get(d.n).ok/por.get(d.n).n,0)/pts:null};};
+    const cor=t=>t===null?'var(--muted)':t>=cfg.alvo?'var(--green)':t>=cfg.pisoProva?'var(--yellow)':'var(--accent)';
+    const tot=proj(linhas),totalPts=linhas.reduce((a,d)=>a+d.pts,0);
+    const e=document.getElementById('meta-ined-total');
+    if(e){e.textContent=tot.t===null?'—':Math.round(tot.t*100)+'%';e.style.color=cor(tot.t);}
+    put('meta-ined-total-sub',tot.t===null?'sem inéditas respondidas ainda':`${tot.n} inéditas · ${Math.round(tot.pts/totalPts*100)}% dos pontos medidos`);
+    ['I','II'].forEach(P=>{const r=proj(linhas.filter(d=>d.p===P));
+      put('meta-ined-'+P,r.t===null?'em inéditas: sem dado ainda':`em inéditas: <strong style="color:${cor(r.t)}">${Math.round(r.t*100)}%</strong>${PC.ptsSaoQuestoes?` (≈ ${Math.round(r.t*PC.qtd[P])} de ${PC.qtd[P]})`:''} · ${r.n} respostas`);});
+  }catch(err){put('meta-ined-total','—');put('meta-ined-total-sub','histórico indisponível');}
 }
 
 // ===== MODO RETA FINAL =====

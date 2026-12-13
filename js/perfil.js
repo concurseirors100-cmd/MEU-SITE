@@ -77,7 +77,7 @@ async function perfilRenderCard(){
   el.innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
       <div><div style="font-weight:700;font-size:14px">🧭 Perfil de preparação</div>
-      <div style="font-size:12px;color:var(--muted)">${p==='rfb_at'?'Analista-Tributário RFB (FGV) — programa provisório de 27/11/2026; pesos = nº de questões do edital 2022. Troque pelo edital real quando sair.':p==='sefaz'?'Pré-edital SEFAZ (FCC) — pesos estimados das provas recentes; troque pelo edital real quando sair.':'ISS Manaus AFTM (edital de 01/11/2026).'}</div></div>
+      <div style="font-size:12px;color:var(--muted)">${p==='rfb_at'?'Analista-Tributário RFB (FGV) — programa provisório de 27/11/2026; pesos = nº de questões do edital 2022, com as matérias no módulo do programa provisório (Módulo I: 86 questões; Módulo II: 54). Mínimo de 50% em cada módulo, nenhuma disciplina zerada. Troque pelo edital real quando sair.':p==='sefaz'?'Pré-edital SEFAZ (FCC) — pesos estimados das provas recentes; troque pelo edital real quando sair.':'ISS Manaus AFTM (edital de 01/11/2026).'}</div></div>
       <div style="display:flex;gap:8px">
         <button class="btn ${p==='sefaz'?'btn-primary':'btn-outline'} btn-sm" onclick="perfilTrocar('sefaz')">Pré-edital SEFAZ</button>
         <button class="btn ${p==='rfb_at'?'btn-primary':'btn-outline'} btn-sm" onclick="perfilTrocar('rfb_at')">Analista RFB</button>
