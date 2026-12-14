@@ -3580,13 +3580,20 @@ const RE_RFB_ICMS_ISS=/ICMS|LC n[ºo] ?87|87\/1996|LC n[ºo] ?116|116\/2003|160\
 // art. 337-A do CP; só esses subtemas entram em Trib. e Previdenciário.
 const RE_RFB_SEGURIDADE=/Seguridade|Previd[êe]nci|337-A/i;
 const naoCasa=re=>({test:s=>!re.test(s||'')});
+// 14/12: o caderno de Adm. Geral e Pública do TEC (111423699) traz o programa de AGP também em
+// outras matérias da árvore: receita pública (AFO), políticas públicas (Ciências Políticas e
+// Serviço Social) e gestão de riscos (SST). Só esses subtemas entram em AGP; o resto dessas
+// matérias continua em "Outras" (despesa, LRF, custos, SUS etc.).
+const RE_RFB_RECEITA_PUBLICA=/Receita|D[ií]vida Ativa|Fonte \/ Destina|Orçamentária e Extraorçamentária/i;
+const RE_RFB_POLITICAS_PUBLICAS=/Pol[ií]ticas P[úu]blicas|PP's/i;
+const RE_RFB_GESTAO_RISCOS=/Risco|ISO 31000|HAZOP|FMEA|AAF|APR e APP/i;
 const EDITAL_RFB_AT=[
  {"n":"Língua Portuguesa","p":"I","pts":15,"sR":0,"sA":0,"m":["Língua Portuguesa (Português)"]},
  {"n":"Língua Inglesa","p":"I","pts":10,"sR":0,"sA":0,"m":["Língua Inglesa (Inglês)"]},
  {"n":"Raciocínio Lógico-Matemático e Estatística","p":"I","pts":10,"sR":0,"sA":0,"m":["Estatística","Raciocínio Lógico","Matemática"]},
  {"n":"Direito Constitucional","p":"I","pts":14,"sR":0,"sA":0,"m":["Direito Constitucional (CF/1988 e Doutrina)","Direito Constitucional"]},
  {"n":"Direito Administrativo","p":"I","pts":12,"sR":0,"sA":0,"m":["Direito Administrativo (Doutrina e Leis Federais)","Direito Administrativo","LGPD"]},
- {"n":"Administração Geral e Pública e Finanças Públicas","p":"I","pts":10,"sR":0,"sA":0,"m":["Administração Geral e Pública","Gestão de Projetos (PMBOK)","Economia e Finanças Públicas"],"so":{"Economia e Finanças Públicas":RE_RFB_FIN_PUBLICAS}},
+ {"n":"Administração Geral e Pública e Finanças Públicas","p":"I","pts":10,"sR":0,"sA":0,"m":["Administração Geral e Pública","Gestão de Projetos (PMBOK)","Economia e Finanças Públicas","AFO, Direito Financeiro e Contabilidade Pública","Ciências Políticas","Segurança e Saúde no Trabalho (SST)","Serviço Social"],"so":{"Economia e Finanças Públicas":RE_RFB_FIN_PUBLICAS,"AFO, Direito Financeiro e Contabilidade Pública":RE_RFB_RECEITA_PUBLICA,"Ciências Políticas":RE_RFB_POLITICAS_PUBLICAS,"Segurança e Saúde no Trabalho (SST)":RE_RFB_GESTAO_RISCOS,"Serviço Social":RE_RFB_POLITICAS_PUBLICAS}},
  {"n":"Fluência em Dados","p":"I","pts":15,"sR":0,"sA":0,"m":["TI - Banco de Dados","Banco de Dados","TI - Segurança da Informação","Segurança da Informação","TI - Ciência de Dados e Inteligência Artificial","Governança de Dados","Informática","TI - Redes de Computadores","TI - Engenharia de Software"]},
  {"n":"Contabilidade Geral","p":"II","pts":10,"sR":0,"sA":0,"m":["Contabilidade Geral","Contabilidade"],"so":{"Contabilidade Geral":naoCasa(RE_RFB_CONTAB_AVANCADA),"Contabilidade":naoCasa(RE_RFB_CONTAB_AVANCADA)}},
  {"n":"Direito Tributário e Previdenciário","p":"II","pts":16,"sR":0,"sA":0,"m":["Direito Tributário","Direito Previdenciário","Serviço Social","Direito Penal"],"so":{"Serviço Social":RE_RFB_SEGURIDADE,"Direito Penal":RE_RFB_SEGURIDADE}},
