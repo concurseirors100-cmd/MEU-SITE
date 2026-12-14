@@ -1370,6 +1370,26 @@ function ehNovaFila(q){
   if((q.acertos||0)||(q.erros||0)||(q.reps||0))return false;
   return q.fonte==='tec'||ehReformaLivre(q);
 }
+// ===== BANCA DA PROVA PRIMEIRO NAS INÉDITAS (14/12, pedido do Anderson) =====
+// O banco foi montado para as SEFAZ (FCC): em 14/12, 55% das ativas eram FCC e 17% FGV, e
+// desde 06/12 69% das respostas no perfil Analista RFB eram FCC. A prova do Analista é FGV.
+// Só no perfil rfb_at e só nas INÉDITAS: dentro de cada disciplina, FGV primeiro, depois
+// as outras bancas (Cebraspe, inéditas, etc.) e FCC só quando acabarem as duas primeiras.
+// A divisão do dia entre disciplinas (déficit por peso) e as revisões não mudam.
+function nivelBanca(q){
+  if(perfilAtivo()!=='rfb_at')return 0;
+  const b=String((q&&q.banca)||'').toUpperCase();
+  if(/FGV/.test(b))return 0;
+  if(/FCC/.test(b))return 2;
+  return 1;
+}
+// Separa por nível de banca mantendo a ordem dentro de cada nível.
+function camadasPorBanca(lista){
+  if(perfilAtivo()!=='rfb_at')return[lista];
+  const c=[[],[],[]];lista.forEach(q=>c[nivelBanca(q)].push(q));
+  return c.filter(x=>x.length);
+}
+function porBancaDaProva(lista){return camadasPorBanca(lista).flat();}
 function isDue(q){return!q.suspensa&&(!q.soIrma||ehReformaLivre(q))&&!materiaPausada(q)&&!estaPulada(q)&&!foraDaRevisao(q)&&(!q.nextDue||q.nextDue<=today());}
 function isLeech(q){return(q.erros||0)>=schedCfg().leechLimite;}
 // Quantos dias a questão está vencida (negativo = ainda não venceu)
@@ -2158,7 +2178,7 @@ function escolherIrmas(limite,statsMap,excluir){
       // Caixinhas: a irmã sai, se possível, da MESMA forma de cobrança da questão errada.
       const cxErr=cxDisponivel()?new Set([...err].map(cxIdDoId).filter(x=>x!==undefined)):new Set();
       const mesmaForma=cxErr.size?cand.filter(q=>cxErr.has(cxIdDe(q))):[];
-      const escolher=lst=>lst.find(ehNovaTec)||lst.find(semResposta)||lst.slice().sort((a,b)=>(histResp.ultimoTs.get(a.id)||0)-(histResp.ultimoTs.get(b.id)||0))[0];
+      const escolher=lst=>porBancaDaProva(lst.filter(ehNovaTec))[0]||lst.find(semResposta)||lst.slice().sort((a,b)=>(histResp.ultimoTs.get(a.id)||0)-(histResp.ultimoTs.get(b.id)||0))[0];
       const pick=(mesmaForma.length?escolher(mesmaForma):null)||escolher(cand);
       if(pick){out.push(pick);usados.add(pick.id);}
     }
@@ -2289,7 +2309,8 @@ function ordenarNovasPorDeficit(arr,statsMap,jaNaFila){
   });
   const porDisc=new Map();
   arr.forEach(q=>{const d=disciplinaDaMateria(q.materia,q.subtema);if(!porDisc.has(d))porDisc.set(d,[]);porDisc.get(d).push(q);});
-  const filas=new Map();porDisc.forEach((lista,d)=>filas.set(d,intercalarNuncaVistos(ordenarFila(lista,statsMap,true),d)));
+  // 14/12: no Analista RFB, FGV antes das outras bancas e FCC por último (cobertura de assuntos novos dentro de cada camada).
+  const filas=new Map();porDisc.forEach((lista,d)=>filas.set(d,camadasPorBanca(ordenarFila(lista,statsMap,true)).flatMap(c=>intercalarNuncaVistos(c,d))));
   const meta={};filas.forEach((_,d)=>meta[d]=metaDaDisciplina(d,ac[d],er[d]));
   if(perfilAtivo()==='sefaz'){const metaTodas={};EDITAL.forEach(d=>metaTodas[d.n]=metaDaDisciplina(d.n,ac[d.n],er[d.n]));migrarContagemNovas(metaTodas);}
   const serv={...lerServidasNovas().porDisc};
@@ -3176,7 +3197,8 @@ function reposicaoDePulo(pulada){
       const e=estadoDeficitNovas([...porD.keys()],jaNaFila);let dM=null,mx=-Infinity;
       porD.forEach((_,d)=>{const v=(e.meta[d]/e.W)*(e.T+1)-(e.serv[d]||0);if(v>mx){mx=v;dM=d;}});
       const stT=statsComTetoFatia(st,TETO_FATIA_NOVAS);let b=null,bs=-Infinity;
-      porD.get(dM).forEach(x=>{const sc=calcScore(x,stT);if(sc>bs){bs=sc;b=x;}});
+      const lstD=porD.get(dM),nivMin=Math.min(...lstD.map(nivelBanca));   // 14/12: banca da prova primeiro (rfb_at)
+      lstD.filter(x=>nivelBanca(x)===nivMin).forEach(x=>{const sc=calcScore(x,stT);if(sc>bs){bs=sc;b=x;}});
       if(b)return b;
     }
   }
