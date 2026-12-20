@@ -3977,6 +3977,10 @@ const FATORES_ASSUNTO_RFB=[
   {m:/^Direito Tribut/,s:/6\.830|Execu[çc][ãa]o Fiscal/i,f:0.5},
   // Repartição de receitas e tributos estaduais/municipais: cabem no programa, mas são pontas.
   {m:/^Direito Tribut/,s:/ICMS|ISS\b|IPVA|ITCMD|IPTU|ITBI/i,f:0.6},
+  // Previdenciário do Analista é seguridade, segurados, dependentes e CUSTEIO: benefícios do RGPS,
+  // ações previdenciárias e normas estaduais não estão no programa; RPPS/complementar são "noções".
+  {m:/^Direito Previd/,s:/Benef[íi]cio|Aposentadoria|Pens[ãa]o|Aux[íi]lio|Sal[áa]rio-(Maternidade|Fam[íi]lia)|A[çc][õo]es Previdenci|dos Estados|LC n[ºo] ?152/i,f:0.3},
+  {m:/^Direito Previd/,s:/Regime Pr[óo]prio|Previd[êe]ncia Complementar|Assist[êe]ncia Social/i,f:0.6},
   // RLM: o programa do Analista não tem séries temporais (é do Auditor).
   {m:/^(Estat[íi]stica|Matem[áa]tica|Racioc)/,s:/S[ée]ries? Tempora/i,f:0.3},
   // Aduaneira do Analista é "noções" de infrações e processos e não tem decadência/prescrição,
