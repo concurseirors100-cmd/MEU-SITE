@@ -22,7 +22,9 @@ const SEM_EVENTOS_FIXOS=[            // mudanças de regra publicadas antes dest
   {dia:'2026-12-01',txt:'Piso diário por disciplina'},
   {dia:'2026-12-07',txt:'Pular (⏭) passa a trocar de disciplina'},
   {dia:'2026-12-09',txt:'Pesos SEFAZ: Tributário −30%; Constitucional e Administrativo sobem'},
-  {dia:'2026-12-10',txt:'Relatório “Sua semana”'}
+  {dia:'2026-12-10',txt:'Relatório “Sua semana”'},
+  {dia:'2026-12-14',txt:'Analista RFB: inéditas FGV primeiro'},
+  {dia:'2026-12-19',txt:'Analista RFB pós-edital: pontos do edital nº 1/2026 (Módulo II peso 2), ZFM em linha própria, IBS fora'}
 ];
 
 function semIni(d){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-x.getDay());return x;}
@@ -118,7 +120,7 @@ async function semanaCalcular(){
   const nuncaLista=[...nunca.values()].sort((x,y)=>y.n*pesoDaMateria(y.materia,y.subtema)-x.n*pesoDaMateria(x.materia,x.subtema));
   const nuncaPorDisc=new Map();nuncaLista.forEach(o=>nuncaPorDisc.set(o.disc,(nuncaPorDisc.get(o.disc)||0)+1));
   // matérias do programa pausadas à mão
-  const pausadasPrograma=[...materiasPausadas()].filter(m=>{const d=entradaEdital(m,'');return d&&!d.man&&!d.todas&&d.pts>=8;});
+  const pausadasPrograma=[...materiasPausadas()].filter(m=>{const d=entradaEdital(m,'');return d&&!d.man&&!d.todas&&!d.fora;});
   return{semanas,disc:[...disc.values()],totSem,falsoResolvido,piorou,melhorou,teoria,nuncaLista,nuncaPorDisc,pausadasPrograma,somaPts,temLog:L.length>0};
 }
 

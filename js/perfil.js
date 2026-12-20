@@ -86,7 +86,7 @@ async function perfilRenderCard(){
     </div>
     ${(p==='sefaz'||p==='rfb_at')?`
     <table class="lupa-tab" style="margin-top:12px"><thead><tr><th>Disciplina</th><th>Faixa</th><th>Peso</th></tr></thead><tbody>
-      ${EDITAL.slice().sort((a,b)=>b.pts-a.pts).map(d=>`<tr><td>${esc(d.n)}</td><td>${d.man?'🔧 manutenção':p==='rfb_at'?(d.pts>=10?'📋 programa':'📘 peso mínimo'):d.foco?'🎯 foco':'📘 base (mínimo)'}</td><td>${d.pts}</td></tr>`).join('')}
+      ${EDITAL.slice().sort((a,b)=>b.pts-a.pts).map(d=>`<tr><td>${esc(d.n)}</td><td>${d.man?'🔧 manutenção':p==='rfb_at'?(!d.fora?'📋 programa':'📘 peso mínimo'):d.foco?'🎯 foco':'📘 base (mínimo)'}</td><td>${d.pts}</td></tr>`).join('')}
     </tbody></table>
     ${st.length?`<div style="font-weight:700;font-size:13px;margin-top:14px">🔧 Manutenção (cota de ${PERF_MAN_SEMANA}/semana · alarme: −${PERF_ALARME_QUEDA} p.p. da sua média nas últimas ${PERF_ALARME_N})</div>
     <table class="lupa-tab"><thead><tr><th>Disciplina</th><th>Sua média</th><th>Últimas ${PERF_ALARME_N}</th><th>Esta semana</th><th>Situação</th></tr></thead><tbody>
@@ -95,7 +95,7 @@ async function perfilRenderCard(){
     ${p==='rfb_at'?(()=>{const r=perfilSuspensasDoPrograma();return r.total?`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border:1px solid var(--border);border-radius:8px">
       <span style="font-size:12.5px">⏸ <b>${r.total}</b> questões suspensas estão no programa do Analista (${r.lista.slice(0,4).map(([n,c])=>esc(n)+' '+c).join(' · ')}${r.lista.length>4?' …':''}).</span>
       <button class="btn btn-outline btn-sm" onclick="perfilReativarPrograma()">▶ Reativar as suspensas do programa</button></div>`:'';})():''}
-    ${p==='rfb_at'?(()=>{const noProg=[...materiasPausadas()].filter(m=>{const d=entradaEdital(m,'');return d&&!d.man&&!d.todas&&d.pts>=10;});return noProg.length?`<div style="font-size:12px;margin-top:10px">⚠️ Pausadas por você e que estão no programa do Analista: <b>${noProg.map(esc).join(', ')}</b>. Despause no Banco/Estudar se quiser que entrem na fila.</div>`:'';})():''}
+    ${p==='rfb_at'?(()=>{const noProg=[...materiasPausadas()].filter(m=>{const d=entradaEdital(m,'');return d&&!d.man&&!d.todas&&!d.fora;});return noProg.length?`<div style="font-size:12px;margin-top:10px">⚠️ Pausadas por você e que estão no programa do Analista: <b>${noProg.map(esc).join(', ')}</b>. Despause no Banco/Estudar se quiser que entrem na fila.</div>`:'';})():''}
     <div style="font-size:11.5px;color:var(--muted);margin-top:10px">Pausadas pelo perfil (${foraN.size}): ${[...foraN].sort().map(esc).join(', ')||'—'}.</div>`:''}`;
 }
 
