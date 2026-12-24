@@ -1325,7 +1325,7 @@ function materiasPausadas(){
   if(!cachePausadas){try{cachePausadas=new Set(JSON.parse(localStorage.getItem(CHAVE_PAUSADAS)||'[]'));}catch(e){cachePausadas=new Set();}}
   return cachePausadas;
 }
-function materiaPausada(q){const p=materiasPausadas();const m=(q.materia||'').trim();return (p.size>0&&p.has(m))||(perfilAtivo()==='sefaz'&&materiaForaDoEdital(m));}
+function materiaPausada(q){const p=materiasPausadas();const m=(q.materia||'').trim();return (p.size>0&&p.has(m))||(perfilAtivo()==='sefaz'&&materiaForaDoEdital(m))||(perfilAtivo()==='rfb_at'&&foraDoEditalRfb(q));}
 function salvarPausadas(set){cachePausadas=new Set(set);try{localStorage.setItem(CHAVE_PAUSADAS,JSON.stringify([...cachePausadas]));}catch(e){}}
 function pausarMateriaFiltrada(){
   const m=estudarFiltroMateria();
@@ -3578,6 +3578,7 @@ const EDITAL_SEFAZ=[
 // matéria que nenhuma entrada aceitou — no perfil RFB nada fica pausado nem nasce suspenso.
 const RE_RFB_FIN_PUBLICAS=/Fun[cç][õo]es do (Governo|Estado)|Bens P[úu]blicos|Externalidade|Assim[ée]tric|Falhas? de Mercado|Tributa[cç][ãa]o|Incid[êe]ncia Tribut|Receita|Federalismo|Financiamento/i;
 const RE_RFB_CONTAB_AVANCADA=/Valor Recuper[áa]vel|Investimentos Avaliados|Equival[êe]ncia|Instrumentos Financeiros|Arrendamento|CPC 02|Propriedades? para Investimento|[ÍI]ndices|An[áa]lise|Deb[êe]ntures|Valor Justo|Goodwill|Combina[cç][ãa]o de Neg|Subven[cç][ãa]o|Consolid|CPC 23|Mantido para Venda|Convers[ãa]o|Pagamento Baseado/i;
+const RE_RFB_INTANGIVEL=/^Ativo intang[íi]vel/i;   // pesquisa e desenvolvimento: item 12 do programa
 const RE_RFB_ICMS_ISS=/ICMS|LC n[ºo] ?87|87\/1996|LC n[ºo] ?116|116\/2003|160\/2017|LC n[ºo] ?24\b|24\/1975|CONFAZ|Conv[êe]nio|Compensa[cç][ãa]o de Eventual Redu/i;
 // 13/12: Previdenciário importado do TEC veio com Serviço Social (seguridade/previdência) e o
 // art. 337-A do CP; só esses subtemas entram em Trib. e Previdenciário.
@@ -3600,16 +3601,42 @@ const RE_RFB_GESTAO_RISCOS=/Risco|ISO 31000|HAZOP|FMEA|AAF|APR e APP/i;
 // IBS, Comitê Gestor, avaliação quinquenal, ITCMD e LC 227 não caem no Analista (o programa de
 // Leg. Tributária cobra CBS e Imposto Seletivo): vão para a manutenção junto com ICMS/ISS.
 const RE_RFB_IBS_FORA=/Comit[êe] Gestor|CGIBS|Avalia[çc][ãa]o [Qq]uinquenal|ITCMD|LC n[ºo] ?227|227\/2026|Harmoniza[çc][ãa]o do IBS|Compensa[çc][ãa]o de Eventual Redu/i;
+// ===== SÓ O EDITAL NA FILA (23/12, pedido do Anderson) =====
+// Com o perfil Analista ativo, a fila só traz o que está no programa. Revê a decisão de 06/12 (peso
+// mínimo para as matérias de outros concursos): desde 10/12 elas eram 41 de 221 respostas. Nada é
+// suspenso nem apagado: a questão fica PAUSADA PELO PERFIL (materiaPausada) e volta em outro perfil.
+// 1) entradas "fora" (Contabilidade avançada, Economia, ICMS/ISS/IBS, Outras) saem da fila inteiras;
+// 2) os assuntos abaixo estão em matérias do programa, mas não no programa do Analista: vão para "Outras".
+const FORA_PROGRAMA_RFB=[
+ {m:/^TI - Segurança da Informação$/,s:/Firewall|IDS, IPS|SIEM|Segurança de Perímetro|Negação de Serviço|Spoofing|OWASP|Ataques a Aplica|Ameaças Técnicas|Tráfego e Logs|SAST|^Auditoria|NBR ISO|ISO\/IEC|Segurança Física|^ICP e|X\.509|Esteganografia|OpenID/i},
+ {m:/^TI - Engenharia de Software$/,s:/^UML/i},
+ {m:/^TI - Banco de Dados$/,s:/^Access|Organização de Arquivos|Tuning|Recuperação de Dados|Distribuídos/i},
+ {m:/^Direito Tribut/,s:/6\.830|^Execução fiscal|8\.397|12\.016|Planejamento Tribut|Demais Temas sobre Processo/i},
+ {m:/^Direito Administrativo/,s:/12\.846|Anticorrup|Abuso de autoridade|13\.303|IN SEGES|13\.934|^Regime Previdenci|Seguridade Social do Servidor/i},
+ {m:/^Direito Constitucional/,s:/Juízes do Trabalho|Juízes dos Estados|Juízes Militares/i},
+ {m:/^Administração Geral e Pública$/,s:/^Arranjo Físico|^Formulários e Manuais|^Noções Introdutórias \(OSM\)/i},
+ {m:/^Segurança e Saúde no Trabalho/,s:/HAZOP|AAF|APR e APP|FMEA|Demais Técnicas/i},
+ {m:/^Legislação Tributária Federal$/,s:/Lei do Bem|10\.168|Lucro da Exploração|Acesso aos Mercados|Regras Civis|Estímulo ao Crédito|13\.988/i},
+ {m:/^Contabilidade Geral$/,s:/Ativo Diferido|\(Extinta\)|CPC 31|CPC 29|CPC 05|CPC 07|Alavancagem/i},
+ {m:/^(Estatística|Matemática)$/,s:/Séries Tempora|Estocástic|Seno e Cosseno|Lei dos Senos|Potência de Ponto/i},
+ {m:/^Língua Inglesa/,s:/Fonética|Tecnologia da Informação/i}
+];
+function assuntoForaProgramaRfb(m,s){return FORA_PROGRAMA_RFB.some(x=>x.m.test(m)&&x.s.test(s));}
+function foraDoEditalRfb(q){
+  const m=((q&&q.materia)||'').trim();if(!m)return false;   // sem matéria = falha de importação, não outro concurso
+  const d=entradaEdital(m,q.subtema);return !d||!!d.fora;
+}
+const RE_RFB_CGIBS=/Comit[êe] Gestor|CGIBS|Avalia[çc][ãa]o [Qq]uinquenal/i;   // Dir. Tributário: ITCMD fica (item 1.5)
 const EDITAL_RFB_AT=[
  {"n":"Língua Portuguesa","p":"I","q":10,"pts":10,"sR":0,"sA":0,"m":["Língua Portuguesa (Português)"]},
  {"n":"Língua Inglesa","p":"I","q":8,"pts":8,"sR":0,"sA":0,"m":["Língua Inglesa (Inglês)"]},
- {"n":"Raciocínio Lógico-Matemático e Estatística","p":"I","q":8,"pts":8,"sR":0,"sA":0,"m":["Estatística","Raciocínio Lógico","Matemática"]},
- {"n":"Direito Constitucional","p":"I","q":8,"pts":8,"sR":0,"sA":0,"m":["Direito Constitucional (CF/1988 e Doutrina)","Direito Constitucional"]},
- {"n":"Direito Administrativo","p":"I","q":8,"pts":8,"sR":0,"sA":0,"m":["Direito Administrativo (Doutrina e Leis Federais)","Direito Administrativo","LGPD"]},
- {"n":"Administração Geral e Pública e Finanças Públicas","p":"I","q":8,"pts":8,"sR":0,"sA":0,"m":["Administração Geral e Pública","Gestão de Projetos (PMBOK)","Economia e Finanças Públicas","AFO, Direito Financeiro e Contabilidade Pública","Ciências Políticas","Segurança e Saúde no Trabalho (SST)","Serviço Social"],"so":{"Economia e Finanças Públicas":RE_RFB_FIN_PUBLICAS,"AFO, Direito Financeiro e Contabilidade Pública":RE_RFB_RECEITA_PUBLICA,"Ciências Políticas":RE_RFB_POLITICAS_PUBLICAS,"Segurança e Saúde no Trabalho (SST)":RE_RFB_GESTAO_RISCOS,"Serviço Social":RE_RFB_POLITICAS_PUBLICAS}},
+ {"n":"Raciocínio Lógico-Matemático e Estatística","p":"I","q":8,"pts":8,"sR":0,"sA":0,"m":["Estatística","Raciocínio Lógico","Matemática","Matemática Financeira"],"so":{"Matemática Financeira":/^Juros (Simples|Compostos)|^Comparação entre Juros|^Taxas Efetivas/i}},
+ {"n":"Direito Constitucional","p":"I","q":8,"pts":8,"sR":0,"sA":0,"m":["Direito Constitucional (CF/1988 e Doutrina)","Direito Constitucional","AFO, Direito Financeiro e Contabilidade Pública"],"so":{"AFO, Direito Financeiro e Contabilidade Pública":/^LOA|^LDO|PPA, LDO|Vedações Constitucionais/i}},
+ {"n":"Direito Administrativo","p":"I","q":8,"pts":8,"sR":0,"sA":0,"m":["Direito Administrativo (Doutrina e Leis Federais)","Direito Administrativo","LGPD","Direito Digital"]},
+ {"n":"Administração Geral e Pública e Finanças Públicas","p":"I","q":8,"pts":8,"sR":0,"sA":0,"m":["Administração Geral e Pública","Gestão de Projetos (PMBOK)","Economia e Finanças Públicas","AFO, Direito Financeiro e Contabilidade Pública","Ciências Políticas","Segurança e Saúde no Trabalho (SST)"],"so":{"Economia e Finanças Públicas":RE_RFB_FIN_PUBLICAS,"AFO, Direito Financeiro e Contabilidade Pública":RE_RFB_RECEITA_PUBLICA,"Ciências Políticas":RE_RFB_POLITICAS_PUBLICAS,"Segurança e Saúde no Trabalho (SST)":RE_RFB_GESTAO_RISCOS}},
  {"n":"Fluência em Dados","p":"I","q":10,"pts":10,"sR":0,"sA":0,"m":["TI - Banco de Dados","Banco de Dados","TI - Segurança da Informação","Segurança da Informação","TI - Ciência de Dados e Inteligência Artificial","Governança de Dados","Informática","TI - Redes de Computadores","TI - Engenharia de Software"]},
- {"n":"Contabilidade Geral","p":"II","q":16,"pts":32,"sR":0,"sA":0,"m":["Contabilidade Geral","Contabilidade"],"so":{"Contabilidade Geral":naoCasa(RE_RFB_CONTAB_AVANCADA),"Contabilidade":naoCasa(RE_RFB_CONTAB_AVANCADA)}},
- {"n":"Direito Tributário e Previdenciário","p":"II","q":20,"pts":40,"sR":0,"sA":0,"m":["Direito Tributário","Direito Previdenciário","Serviço Social","Direito Penal"],"so":{"Serviço Social":RE_RFB_SEGURIDADE,"Direito Penal":RE_RFB_SEGURIDADE,"Direito Tributário":naoCasa(RE_RFB_IBS_FORA)}},
+ {"n":"Contabilidade Geral","p":"II","q":16,"pts":32,"sR":0,"sA":0,"m":["Contabilidade Geral","Contabilidade"],"so":{"Contabilidade Geral":{test:s=>RE_RFB_INTANGIVEL.test(s)||!RE_RFB_CONTAB_AVANCADA.test(s||'')},"Contabilidade":naoCasa(RE_RFB_CONTAB_AVANCADA)}},
+ {"n":"Direito Tributário e Previdenciário","p":"II","q":20,"pts":40,"sR":0,"sA":0,"m":["Direito Tributário","Direito Previdenciário","Serviço Social","Direito Penal","Área Fiscal"],"so":{"Área Fiscal":/tribut|^Taxas|^Repartição|^ITBI/i,"Serviço Social":RE_RFB_SEGURIDADE,"Direito Penal":RE_RFB_SEGURIDADE,"Direito Tributário":naoCasa(RE_RFB_CGIBS)}},
  {"n":"Legislação Tributária","p":"II","q":22,"pts":44,"sR":0,"sA":0,"m":["Legislação Tributária Federal","Reforma Tributária"],"so":{"Legislação Tributária Federal":naoCasa(new RegExp(RE_RFB_ICMS_ISS.source+'|'+RE_RFB_IBS_FORA.source,'i')),"Reforma Tributária":naoCasa(RE_RFB_IBS_FORA)}},
  {"n":"Legislação Aduaneira","p":"II","q":20,"pts":40,"sR":0,"sA":0,"m":["Legislação Aduaneira","Relações Internacionais e Comércio Internacional","Comércio Internacional"],"so":{"Legislação Aduaneira":naoCasa(/Zona Franca|ZFM|Áreas? de Livre Com|ALC\b|SUFRAMA/i)}},
  {"n":"Legislação Aduaneira: ZFM e Áreas de Livre Comércio","p":"II","q":2,"pts":4,"sR":0,"sA":0,"m":["Zona Franca de Manaus","Legislação Aduaneira"],"so":{"Zona Franca de Manaus":naoCasa(RE_RFB_ICMS_ISS)}},
@@ -3625,7 +3652,15 @@ else if(perfilAtivo()==='rfb_at')EDITAL.splice(0,EDITAL.length,...EDITAL_RFB_AT)
 // casamento por matéria de sempre (SEFAZ e Manaus não mudam).
 function entradaEdital(materia,subtema){
   const m=(materia||'').trim(),s=(subtema||'').trim();
-  return EDITAL.find(d=>d.m.includes(m)&&(!d.so||!d.so[m]||d.so[m].test(s)))||EDITAL.find(d=>d.todas)||null;
+  if(perfilAtivo()==='rfb_at'){   // roda por questão em vários filtros: guarda o resultado por matéria+assunto
+    const k=m+'§'+s;if(!cacheEntradaRfb.has(k))cacheEntradaRfb.set(k,(assuntoForaProgramaRfb(m,s)?null:acharEntradaEdital(m,s))||EDITAL.find(d=>d.todas)||null);
+    return cacheEntradaRfb.get(k);
+  }
+  return acharEntradaEdital(m,s)||EDITAL.find(d=>d.todas)||null;
+}
+const cacheEntradaRfb=new Map();
+function acharEntradaEdital(m,s){
+  return EDITAL.find(d=>d.m.includes(m)&&(!d.so||!d.so[m]||d.so[m].test(s)))||null;
 }
 const META_PADRAO={alvo:0.80,pisoProva:0.60};
 // 13/12 (Anderson): aba Meta no formato do ISS Manaus também para o Analista RFB. Lá as provas
@@ -3977,6 +4012,8 @@ const FATORES_ASSUNTO_RFB=[
   {m:/^Direito Tribut/,s:/6\.830|Execu[çc][ãa]o Fiscal/i,f:0.5},
   // Repartição de receitas e tributos estaduais/municipais: cabem no programa, mas são pontas.
   {m:/^Direito Tribut/,s:/ICMS|ISS\b|IPVA|ITCMD|IPTU|ITBI/i,f:0.6},
+  // IN 1.234/2012: retenção por órgão público; do programa só interessa a tributação na fonte (23/12).
+  {m:/^Legisla[çc][ãa]o Tribut[áa]ria Federal/,s:/1\.234/,f:0.4},
   // Previdenciário do Analista é seguridade, segurados, dependentes e CUSTEIO: benefícios do RGPS,
   // ações previdenciárias e normas estaduais não estão no programa; RPPS/complementar são "noções".
   {m:/^Direito Previd/,s:/Benef[íi]cio|Aposentadoria|Pens[ãa]o|Aux[íi]lio|Sal[áa]rio-(Maternidade|Fam[íi]lia)|A[çc][õo]es Previdenci|dos Estados|LC n[ºo] ?152/i,f:0.3},

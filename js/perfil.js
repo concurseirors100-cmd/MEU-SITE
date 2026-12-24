@@ -10,7 +10,7 @@
 // você faz 10/10 — um corte de 85% dispararia sempre.
 const PERF_MAN_SEMANA=6, PERF_ALARME_N=20, PERF_ALARME_QUEDA=15;
 
-function perfilDisciplinasManutencao(){return perfilPreEdital()?EDITAL.filter(d=>d.man):[];}
+function perfilDisciplinasManutencao(){return perfilAtivo()==='sefaz'?EDITAL.filter(d=>d.man):[];}   // 23/12: no Analista RFB o que é de fora não entra na fila
 // 06/12: a disciplina é decidida por matéria + subtema (o perfil RFB divide matérias entre disciplinas).
 const perfDiscQ=q=>disciplinaDaMateria(q.materia,q.subtema);
 async function perfilStatusManutencao(){
@@ -58,7 +58,7 @@ async function perfilLimitarManutencao(fila,statsMap){
 function perfilTrocar(p){
   if(p===perfilAtivo())return;
   const txt=p==='rfb_at'
-    ?'Ativar o perfil ANALISTA-TRIBUTÁRIO RFB (FGV)?\n\n• 11 disciplinas do conteúdo programático provisório (27/11/2026), com o nº de questões do edital 2022 como peso\n• Finanças Públicas dentro de Adm. Geral e Pública (micro/macro fica em manutenção)\n• Peso mínimo: Contabilidade avançada; manutenção (cota semanal): Economia micro/macro, ICMS/ISS e as outras matérias\n\nNada é apagado nem reagendado. Dá para voltar ao perfil SEFAZ a qualquer momento.'
+    ?'Ativar o perfil ANALISTA-TRIBUTÁRIO RFB (FGV)?\n\n• Só entra na fila o que está no programa do edital nº 1/2026 (11 disciplinas, pesos em pontos)\n• O que está fora do programa fica pausado enquanto este perfil estiver ativo\n\nNada é apagado nem reagendado. Dá para voltar ao perfil SEFAZ a qualquer momento.'
     :p==='sefaz'
     ?'Ativar o perfil PRÉ-EDITAL SEFAZ (FCC)?\n\n• Foco: Direito Tributário + reforma; base: Contabilidade, Português, Economia...\n• Manutenção leve: Auditoria, TI/SQL, Segurança/LGPD (cota semanal + alarme)\n• Matérias fora do perfil (LTM, ZFM, Penal, Processo Civil, Inglês...) ficam pausadas\n\nNada é apagado nem reagendado. Dá para voltar ao perfil ISS Manaus a qualquer momento.'
     :'Voltar ao perfil ISS MANAUS (edital antigo)?\n\nAs matérias pausadas pelo perfil SEFAZ voltam à fila.';
@@ -74,10 +74,11 @@ async function perfilRenderCard(){
   const p=perfilAtivo();
   const st=await perfilStatusManutencao();
   const foraN=p==='sefaz'?new Set(questions.filter(q=>materiaForaDoEdital(q.materia)).map(q=>(q.materia||'').trim())):new Set();
+  const foraRfb=p==='rfb_at'?questions.filter(q=>!q.suspensa&&foraDoEditalRfb(q)).length:0;
   el.innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
       <div><div style="font-weight:700;font-size:14px">🧭 Perfil de preparação</div>
-      <div style="font-size:12px;color:var(--muted)">${p==='rfb_at'?'Analista-Tributário RFB (FGV) — programa provisório de 27/11/2026; pesos = nº de questões do edital 2022, com as matérias no módulo do programa provisório (Módulo I: 86 questões; Módulo II: 54). Mínimo de 50% em cada módulo, nenhuma disciplina zerada. Troque pelo edital real quando sair.':p==='sefaz'?'Pré-edital SEFAZ (FCC) — pesos estimados das provas recentes; troque pelo edital real quando sair.':'ISS Manaus AFTM (edital de 01/11/2026).'}</div></div>
+      <div style="font-size:12px;color:var(--muted)">${p==='rfb_at'?'Analista-Tributário RFB (FGV) — edital nº 1/2026; pesos em pontos (Módulo I: 60; Módulo II: 160). Só entra na fila o que está no programa. Mínimo de 50% em cada módulo, nenhuma disciplina zerada.':p==='sefaz'?'Pré-edital SEFAZ (FCC) — pesos estimados das provas recentes; troque pelo edital real quando sair.':'ISS Manaus AFTM (edital de 01/11/2026).'}</div></div>
       <div style="display:flex;gap:8px">
         <button class="btn ${p==='sefaz'?'btn-primary':'btn-outline'} btn-sm" onclick="perfilTrocar('sefaz')">Pré-edital SEFAZ</button>
         <button class="btn ${p==='rfb_at'?'btn-primary':'btn-outline'} btn-sm" onclick="perfilTrocar('rfb_at')">Analista RFB</button>
@@ -86,7 +87,7 @@ async function perfilRenderCard(){
     </div>
     ${(p==='sefaz'||p==='rfb_at')?`
     <table class="lupa-tab" style="margin-top:12px"><thead><tr><th>Disciplina</th><th>Faixa</th><th>Peso</th></tr></thead><tbody>
-      ${EDITAL.slice().sort((a,b)=>b.pts-a.pts).map(d=>`<tr><td>${esc(d.n)}</td><td>${d.man?'🔧 manutenção':p==='rfb_at'?(!d.fora?'📋 programa':'📘 peso mínimo'):d.foco?'🎯 foco':'📘 base (mínimo)'}</td><td>${d.pts}</td></tr>`).join('')}
+      ${EDITAL.slice().sort((a,b)=>b.pts-a.pts).map(d=>`<tr><td>${esc(d.n)}</td><td>${p==='rfb_at'?(!d.fora?'📋 programa':'⏸ fora do edital'):d.man?'🔧 manutenção':d.foco?'🎯 foco':'📘 base (mínimo)'}</td><td>${p==='rfb_at'&&d.fora?'—':d.pts}</td></tr>`).join('')}
     </tbody></table>
     ${st.length?`<div style="font-weight:700;font-size:13px;margin-top:14px">🔧 Manutenção (cota de ${PERF_MAN_SEMANA}/semana · alarme: −${PERF_ALARME_QUEDA} p.p. da sua média nas últimas ${PERF_ALARME_N})</div>
     <table class="lupa-tab"><thead><tr><th>Disciplina</th><th>Sua média</th><th>Últimas ${PERF_ALARME_N}</th><th>Esta semana</th><th>Situação</th></tr></thead><tbody>
@@ -96,7 +97,7 @@ async function perfilRenderCard(){
       <span style="font-size:12.5px">⏸ <b>${r.total}</b> questões suspensas estão no programa do Analista (${r.lista.slice(0,4).map(([n,c])=>esc(n)+' '+c).join(' · ')}${r.lista.length>4?' …':''}).</span>
       <button class="btn btn-outline btn-sm" onclick="perfilReativarPrograma()">▶ Reativar as suspensas do programa</button></div>`:'';})():''}
     ${p==='rfb_at'?(()=>{const noProg=[...materiasPausadas()].filter(m=>{const d=entradaEdital(m,'');return d&&!d.man&&!d.todas&&!d.fora;});return noProg.length?`<div style="font-size:12px;margin-top:10px">⚠️ Pausadas por você e que estão no programa do Analista: <b>${noProg.map(esc).join(', ')}</b>. Despause no Banco/Estudar se quiser que entrem na fila.</div>`:'';})():''}
-    <div style="font-size:11.5px;color:var(--muted);margin-top:10px">Pausadas pelo perfil (${foraN.size}): ${[...foraN].sort().map(esc).join(', ')||'—'}.</div>`:''}`;
+    <div style="font-size:11.5px;color:var(--muted);margin-top:10px">${p==='rfb_at'?`⏸ ${foraRfb} questões de fora do edital pausadas por este perfil (nada foi suspenso nem apagado).`:`Pausadas pelo perfil (${foraN.size}): ${[...foraN].sort().map(esc).join(', ')||'—'}.`}</div>`:''}`;
 }
 
 // 13/12 (Anderson): reativar de uma vez as questões SUSPENSAS que caem no programa do Analista
@@ -107,7 +108,7 @@ function perfilSuspensasDoPrograma(){
   if(perfilAtivo()!=='rfb_at')return{total,lista:[],ids:[]};
   const ids=[];
   questions.forEach(q=>{
-    if(!q.suspensa)return;
+    if(!q.suspensa||q.suspensaPor==='fora-edital')return;   // 23/12: conferidas uma a uma como fora do programa
     const d=entradaEdital(q.materia,q.subtema);
     if(!d||d.fora||d.man||d.todas)return;
     por.set(d.n,(por.get(d.n)||0)+1);total++;ids.push(q.id);

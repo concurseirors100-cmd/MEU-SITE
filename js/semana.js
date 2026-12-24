@@ -24,7 +24,8 @@ const SEM_EVENTOS_FIXOS=[            // mudanças de regra publicadas antes dest
   {dia:'2026-12-09',txt:'Pesos SEFAZ: Tributário −30%; Constitucional e Administrativo sobem'},
   {dia:'2026-12-10',txt:'Relatório “Sua semana”'},
   {dia:'2026-12-14',txt:'Analista RFB: inéditas FGV primeiro'},
-  {dia:'2026-12-19',txt:'Analista RFB pós-edital: pontos do edital nº 1/2026 (Módulo II peso 2), ZFM em linha própria, IBS fora'}
+  {dia:'2026-12-19',txt:'Analista RFB pós-edital: pontos do edital nº 1/2026 (Módulo II peso 2), ZFM em linha própria, IBS fora'},
+  {dia:'2026-12-23',txt:'Analista RFB: só o que está no edital entra na fila; o resto fica pausado pelo perfil'}
 ];
 
 function semIni(d){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-x.getDay());return x;}
