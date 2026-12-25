@@ -3621,7 +3621,14 @@ const FORA_PROGRAMA_RFB=[
  {m:/^Legislação Tributária Federal$/,s:/Lei do Bem|10\.168|Lucro da Exploração|Acesso aos Mercados|Regras Civis|Estímulo ao Crédito|13\.988/i},
  {m:/^Contabilidade Geral$/,s:/Ativo Diferido|\(Extinta\)|CPC 31|CPC 29|CPC 05|CPC 07|Alavancagem/i},
  {m:/^(Estatística|Matemática)$/,s:/Séries Tempora|Estocástic|Seno e Cosseno|Lei dos Senos|Potência de Ponto/i},
- {m:/^Língua Inglesa/,s:/Fonética|Tecnologia da Informação/i}
+ {m:/^Língua Inglesa/,s:/Fonética|Tecnologia da Informação/i},
+ // 24/12 (Anderson): conferência assunto por assunto com o edital (397 questões).
+ {m:/^TI - Segurança da Informação$/,s:/^Protocolos Seguros para Redes Sem Fio|^Controle de Acesso à Rede|^RADIUS|^Kerberos|^SSH|^Blockchain|^MITRE|^CIS |^NIST|^CSIRT|^Ferramentas de Proxy|^Testes de Segurança|^Hardening|^OAuth|^SAML|^Algoritmos de Criptografia|^Hashes Cript|^Funções de hash/i},
+ {m:/^TI - Engenharia de Software$/,s:/^e-MAG/i},
+ {m:/^Administração Geral e Pública$/,s:/^Teoria (Estruturalista|Comportamental|Neoclássica|do Desenvolvimento)|^Evolução (da Área|e Tendências)|^Gerenciamento da Diversidade|^Modelos Básicos de Gestão|^Organização do Trabalho e do Tempo|^Terceirização|^Sistemas de Informações Gerenciais|11\.072|^Estratégia e Vantagem/i},
+ {m:/^Relações Internacionais/,s:/^Estágios de Integração|^MERCOSUL/i},
+ {m:/^Economia e Finanças Públicas$/,s:/^Federalismo Fiscal/i},
+ {m:/^Legislação Tributária Federal$/,s:/1\.234/}
 ];
 function assuntoForaProgramaRfb(m,s){return FORA_PROGRAMA_RFB.some(x=>x.m.test(m)&&x.s.test(s));}
 function foraDoEditalRfb(q){
