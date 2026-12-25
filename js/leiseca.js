@@ -652,9 +652,11 @@ async function renderLeiSeca(semRecoleta){
     await lsCarregarTextos();await lsCarregarIndice();
     try{await lsColetar();}catch(e){console.warn('[QuestIA] lei seca:',e);lsGrupos=[];lsPorChave=new Map();}
   }
-  const abas=[['erros','Meus erros'],['textos','Textos das leis']];
+  const abas=[['erros','Meus erros'],['filtrada','🎯 Aduaneira filtrada'],['textos','Textos das leis']];
+  if(LSV.aba==='filtrada')await lfCarregar();   // js/lei-filtrada.js
   el.innerHTML=`<div class="ls-abas">${abas.map(([v,r])=>`<button class="ls-aba${LSV.aba===v?' on':''}" onclick="lsAba('${v}')">${r}</button>`).join('')}</div>`
-    +(LSV.aba==='textos'?lsHtmlTextosView():lsHtmlErrosView());
+    +(LSV.aba==='textos'?lsHtmlTextosView():LSV.aba==='filtrada'?lfHtml():lsHtmlErrosView());
+  if(LSV.aba==='filtrada')lfContar();
   lsAtualizarContadores();
 }
 document.addEventListener('toggle',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('ls-q')&&t.open)lsAbrirQuestao(t);},true);
