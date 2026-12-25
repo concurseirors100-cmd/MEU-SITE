@@ -29,7 +29,8 @@ vm.runInContext(fs.readFileSync(path.join(raiz,'js/leiseca.js'),'utf8')+'\n;glob
 const dir=process.argv[2],em=process.argv[3]||new Date().toISOString().slice(0,10);
 if(!dir){console.error('Informe a pasta com os .txt');process.exit(1);}
 const saida=path.join(raiz,'leis');fs.mkdirSync(saida,{recursive:true});
-const indice={};
+// parte do índice atual: normas geradas de outro jeito (Decreto 6.759/2009) não somem
+let indice={};try{indice=JSON.parse(fs.readFileSync(path.join(saida,'indice.json'),'utf8'));}catch(e){}
 const gravar=(k,arq,r,fonte)=>{
   fs.writeFileSync(path.join(saida,arq+'.json'),JSON.stringify({lei:k,em,fonte,ordem:r.ordem,arts:r.arts}));
   indice[k]={arquivo:arq+'.json',n:r.ordem.length,em,fonte};

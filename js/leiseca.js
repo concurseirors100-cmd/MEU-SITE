@@ -36,6 +36,7 @@ const LS_LEIS=[
   {k:'LC 123/2006',nome:'LC 123/2006 (Simples Nacional)',url:''},
   {k:'Lei 8.429/1992',nome:'Lei 8.429/1992 (improbidade)',url:'https://www.planalto.gov.br/ccivil_03/leis/l8429.htm'},
   {k:'Lei 14.133/2021',nome:'Lei 14.133/2021 (licitações)',url:'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/L14133.htm'},
+  {k:'Decreto 6.759/2009',nome:'Regulamento Aduaneiro (Decreto 6.759/2009)',url:'https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2009/decreto/d6759.htm'},
   {k:'Lei 9.784/1999',nome:'Lei 9.784/1999 (processo administrativo)',url:''},
   {k:'Lei 12.527/2011',nome:'Lei 12.527/2011 (acesso à informação)',url:''}
 ];
@@ -62,13 +63,25 @@ const LS_RX_LEIS=[
   [/8\.429|\bLIA\b/i,'Lei 8.429/1992'],
   [/14\.133/,'Lei 14.133/2021'],
   [/9\.784/,'Lei 9.784/1999'],
-  [/12\.527|\bLAI\b/,'Lei 12.527/2011']
+  [/12\.527|\bLAI\b/,'Lei 12.527/2011'],
+  [/6\.?759|regulamento aduaneiro/i,'Decreto 6.759/2009']
 ];
+// Aduaneira (24/12): o professor cita muito IN da Receita, Decreto-Lei 37 e leis que não
+// estão no site. Sem reconhecê-las, "art. 42 da IN 680" viraria art. 42 do Regulamento.
+// Só nessas matérias elas são lidas como "@outra": o artigo é identificado e descartado.
+const LS_RX_MAT_ADU=/aduaneir|com[ée]rcio internacional|zona franca/i;
+const LS_RX_OUTRAS=[/instru[çc](?:[ãa]o|[õo]es) normativas?|\bINs?\b(?=\s*(?:n|RFB|SRF|SDA|\d|Conj))/,/decreto-?\s?lei|\bDL\b/i,/\bportaria/i,/\bresolu[çc][ãa]o/i,/\b(?:Lei|Decreto)\s*(?:n[ºo°.]*\s*)?(?!6\.?759|5\.172|6\.830|8\.429|14\.133|9\.784|12\.527)\d{1,2}\.?\d{3}\b/i,/acordo (?:sobre|de) valora|\bAVA\b|\bGATT\b/i].map(r=>[r,'@outra']);
+// "RA" e "R/A" = Regulamento Aduaneiro; as remissões entre parênteses do texto da lei
+// ("(Decreto-Lei nº 37, de 1966, art. 1º)") saem, senão contam como citação.
+function lsTextoAduaneira(t){
+  return t.replace(/\bR\/?A\b/g,'Regulamento Aduaneiro')
+    .replace(/\((?:Reda[çc][ãa]o|Inclu|Decreto-Lei|Lei|Acordo|Conven|Vide|Medida|Decreto\s*n?[ºo°.]*\s*(?!6\.?759)\d)[^()]*\)/gi,' ');
+}
 const LS_PADRAO_MAT=[[/^Direito Tributário$/,'CTN'],[/^Reforma Tributária$/,'LC 214/2025'],[/^Direito Constitucional \(/,'CF/88']];
 // primeira (ou última) lei citada num trecho
-function lsLeiEm(t,ultima){
+function lsLeiEm(t,ultima,extras){
   let best=null,pos=ultima?-1:1e9;
-  for(const [rx,k] of LS_RX_LEIS){
+  for(const [rx,k] of extras?LS_RX_LEIS.concat(extras):LS_RX_LEIS){
     if(ultima){const g=new RegExp(rx.source,rx.flags.includes('g')?rx.flags:rx.flags+'g');let m;while((m=g.exec(t))){if(m.index>pos){pos=m.index;best=k;}if(!m[0].length)g.lastIndex++;}}
     else{const m=rx.exec(t);if(m&&m.index<pos){pos=m.index;best=k;}}
   }
@@ -83,9 +96,10 @@ function lsArtigosDe(q,max){
     const limpa=x=>String(x||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ');
     const mat=(q.materia||'').trim();
     const pad=(LS_PADRAO_MAT.find(([rx])=>rx.test(mat))||[])[1]||null;
+    const adu=LS_RX_MAT_ADU.test(mat),ex=adu?LS_RX_OUTRAS:null;
     const cont=new Map();let ordem=0;
     const ler=(texto,peso)=>{
-      const t=limpa(texto);if(!t.trim())return;
+      const t=adu?lsTextoAduaneira(limpa(texto)):limpa(texto);if(!t.trim())return;
       const rx=/\bart(?:igo)?s?\.?\s*(\d{1,3}(?:-[A-Z])?)\s*(?:º|°|o\b)?((?:\s*(?:,|e|a)\s+(?:o\s+)?\d{1,3}(?:-[A-Z])?\s*(?:º|°)?(?![\d.]*\s*(?:%|de \d|dias|anos|meses)))*)/gi;
       let m,ultimaLei=null;const leiDoNum=new Map();
       while((m=rx.exec(t))){
@@ -93,18 +107,19 @@ function lsArtigosDe(q,max){
         const depois=t.slice(fim,fim+110),antes=t.slice(Math.max(0,m.index-70),m.index);
         // 1) "art. 150, VI, a, da CF": lei logo depois, antes de outro artigo ou do fim da frase
         const perto=depois.split(/\bart(?:igo)?s?\.?\s*\d|[.;]\s+[A-ZÀ-Ú]|\n/)[0];
-        let lei=/^[\s,;§º°\dIVXLa-z"“”'()–-]{0,45}?\b(?:d[aoe]s?|na|no|em seu|todos? d[ao])\b/i.test(perto)?lsLeiEm(perto.slice(0,90)):null;
+        let lei=/^[\s,;§º°\dIVXLa-z"“”'()–-]{0,45}?\b(?:d[aoe]s?|na|no|em seu|todos? d[ao])\b/i.test(perto)?lsLeiEm(perto.slice(0,90),false,ex):null;
         // 2) "CTN, art. 138" / "a CF, em seu art. 150": lei logo antes
-        if(!lei){const a=antes.split(/[.;]\s+[A-ZÀ-Ú]|\n/).pop();lei=lsLeiEm(a.slice(-45),true);}
+        if(!lei){const a=antes.split(/[.;]\s+[A-ZÀ-Ú]|\n/).pop();lei=lsLeiEm(a.slice(-45),true,ex);}
         // 3) a lei mais próxima na mesma frase
-        if(!lei)lei=lsLeiEm(perto)||lsLeiEm(antes.split(/[.;]\s+[A-ZÀ-Ú]|\n/).pop(),true);
+        if(!lei)lei=lsLeiEm(perto,false,ex)||lsLeiEm(antes.split(/[.;]\s+[A-ZÀ-Ú]|\n/).pop(),true,ex);
         const explicita=!!lei;
         // 4) o mesmo número já veio com lei neste texto ("art. 150 da CF ... art. 150, § 2º")
         if(!lei)lei=leiDoNum.get(m[1])||null;
         // 5) a última lei citada no texto; 6) a da matéria
-        if(!lei)lei=ultimaLei||lsLeiEm(t.slice(0,m.index),true)||pad;
+        if(!lei)lei=ultimaLei||lsLeiEm(t.slice(0,m.index),true,ex)||pad;
         if(!lei)continue;
         ultimaLei=lei;if(explicita)leiDoNum.set(m[1],lei);
+        if(lei==='@outra')continue;   // norma que não está no site
         const nums=[m[1]];(m[2].match(/\d{1,3}(?:-[A-Z])?/g)||[]).forEach(n=>nums.push(n));
         // parágrafo/inciso citado junto ("art. 150, VI, a" · "§ 2º do art. 150"): vira destaque no texto
         const marcas=[];
@@ -289,6 +304,7 @@ function lsDetectarLei(txt){
   if(/complementar\s+n[ºo°.]*\s*87\b/i.test(ini))return 'LC 87/1996';
   if(/emenda constitucional\s+n[ºo°.]*\s*132/i.test(ini))return 'EC 132/2023';
   if(/6\.830/.test(ini))return 'Lei 6.830/1980';
+  if(/6\.759/.test(ini))return 'Decreto 6.759/2009';
   return '';
 }
 async function lsImportarTexto(){
@@ -501,13 +517,14 @@ function lsCorpoGrupo(g){
     else if(lsLeiCarregada(g.lei))h+=`<div class="ls-aviso">O texto de ${esc(g.lei)} não tem o art. ${esc(g.art)} (pode estar revogado, ou ser artigo de outra lei citado no comentário).${info.url?` <a href="${esc(info.url)}" target="_blank" rel="noopener">Abrir a lei no Planalto ↗</a>`:''}</div>`;
     else h+=`<div class="ls-aviso">O texto de <b>${esc(g.lei)}</b> não está no site${lsTemTexto(g.lei)?' (não consegui baixar agora; tente de novo com internet)':''}. ${info.url?`<a href="${esc(info.url)}" target="_blank" rel="noopener">Abrir a lei no Planalto ↗</a> · `:''}<a href="#" onclick="lsAba('textos');return false">Colar o texto</a></div>`;
   }
+  if(g.tipo==='art'&&g.lei==='Decreto 6.759/2009'&&typeof lfExtra==='function')h+=lfExtra(g.art);
   if(g.tipo==='ass'){
     const s=g.sug||(g.sug=lsArtigosDoAssunto(g.matNome,g.subNome));
     if(s.arts.length){
       h+=`<div class="ls-sec">Artigos mais citados neste assunto <span style="text-transform:none;font-weight:400">(nas ${s.n} questões do banco)</span></div>`;
       s.arts.forEach((a,i)=>{
         const txt=lsTextoArtigo(a.lei,a.art),info=lsLeiInfo(a.lei);
-        const corpo=txt!==undefined?`<div class="ls-artigo">${lsHtmlArtigo(txt,a.m)}</div>`
+        const corpo=txt!==undefined?`<div class="ls-artigo">${lsHtmlArtigo(txt,a.m)}</div>`+(a.lei==='Decreto 6.759/2009'&&typeof lfExtra==='function'?lfExtra(a.art):'')
           :`<div class="ls-aviso">${lsTemTexto(a.lei)?`O texto de ${esc(a.lei)} não tem o art. ${esc(a.art)} (pode estar revogado).`:`O texto de <b>${esc(a.lei)}</b> não está no site.`}${info.url?` <a href="${esc(info.url)}" target="_blank" rel="noopener">Abrir no Planalto ↗</a>`:''}</div>`;
         h+=`<details class="ls-outra"${i<2&&txt!==undefined?' open':''}><summary>${esc(a.k)} <span class="ls-n">· citado em ${a.c} questões</span></summary>${corpo}</details>`;
       });
@@ -549,6 +566,7 @@ async function lsAoAbrir(det){
     corpo.innerHTML='<div class="lupa-sub">Carregando o texto da lei…</div>';
     await Promise.all(leis.map(lsGarantirLei));
   }
+  if(leis.includes('Decreto 6.759/2009')&&typeof lfCarregar==='function')await lfCarregar();   // “Na prática” e avisos
   corpo.innerHTML=lsCorpoGrupo(g);
 }
 function lsMarcar(k,acao){
@@ -642,7 +660,7 @@ function lsHtmlTextosView(){
       </div>
       <textarea id="ls-imp-txt" class="ls-ta" placeholder="Cole aqui o texto da lei inteira…" oninput="lsAoColar()"></textarea>
       <button class="btn btn-primary" onclick="lsImportarTexto()">Importar texto</button>
-      <div class="lupa-sub">Um artigo só aparece em “Meus erros” com o texto se a detecção reconhecer a lei no comentário da questão. Hoje ela reconhece: CTN, CF, ADCT, EC 132, LC 24, LC 87, LC 116, LC 123, LC 214, LC 227 e as Leis 6.830, 8.429, 9.784, 12.527 e 14.133.</div>
+      <div class="lupa-sub">Um artigo só aparece em “Meus erros” com o texto se a detecção reconhecer a lei no comentário da questão. Hoje ela reconhece: CTN, CF, ADCT, EC 132, LC 24, LC 87, LC 116, LC 123, LC 214, LC 227 e as Leis 6.830, 8.429, 9.784, 12.527 e 14.133, além do Regulamento Aduaneiro (Decreto 6.759).</div>
     </div>`;
 }
 async function renderLeiSeca(semRecoleta){

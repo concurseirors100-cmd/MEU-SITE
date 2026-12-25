@@ -49,6 +49,13 @@ function lfCorpo(a){
       ${o.li?`<button class="btn btn-ghost btn-sm" onclick="lfMarcar('${n}','limpar')">desmarcar leitura</button>`:''}
     </div>`;
 }
+// Usado em "Meus erros": o mesmo "Na prática" e o aviso de texto velho, junto do artigo inteiro.
+function lfExtra(n){
+  const d=LF.dados;if(!d)return'';
+  const a=d.arts.find(x=>x.n===n),av=(a&&a.vh)||(d.avisos||{})[n];
+  return (a?`<div class="lf-np"><b>💡 Na prática</b> <span class="lf-selo">explicação, não é lei</span><div>${lfRico(a.np)}</div></div>`:'')
+    +(av?`<div class="ls-aviso"><b>🔄 O texto ficou velho ou mudou:</b> ${lfRico(av)}</div>`:'');
+}
 let lfGrifos=null;
 function lfGrifar(corpo,a){
   if(!(window.CSS&&CSS.highlights&&window.Highlight))return;   // navegador antigo: fica sem grifo

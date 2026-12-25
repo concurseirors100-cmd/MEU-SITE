@@ -64,5 +64,11 @@
   "n": 196,
   "em": "2026-11-13",
   "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/L14133.htm"
+ },
+ "Decreto 6.759/2009": {
+  "arquivo": "decreto6759.json",
+  "n": 834,
+  "em": "2026-12-24",
+  "fonte": "https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2009/decreto/d6759.htm"
  }
 }
