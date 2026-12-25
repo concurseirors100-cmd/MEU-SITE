@@ -3615,6 +3615,8 @@ const FORA_PROGRAMA_RFB=[
  {m:/^Direito Administrativo/,s:/12\.846|Anticorrup|Abuso de autoridade|13\.303|IN SEGES|13\.934|^Regime Previdenci|Seguridade Social do Servidor/i},
  {m:/^Direito Constitucional/,s:/Juízes do Trabalho|Juízes dos Estados|Juízes Militares/i},
  {m:/^Administração Geral e Pública$/,s:/^Arranjo Físico|^Formulários e Manuais|^Noções Introdutórias \(OSM\)/i},
+ // 24/12 (Anderson): o item 1.4 do edital só traz força de trabalho, competências e desempenho; o resto de RH sai.
+ {m:/^Administração Geral e Pública$/,s:/^Recrutamento|^Seleção \(Gestão|^Análise e Desenho de Cargos|^Remuneração \(|^Benefícios e Incentivos|^Treinamento, Desenvolvimento|^Qualidade de Vida no Trabalho/i},
  {m:/^Segurança e Saúde no Trabalho/,s:/HAZOP|AAF|APR e APP|FMEA|Demais Técnicas/i},
  {m:/^Legislação Tributária Federal$/,s:/Lei do Bem|10\.168|Lucro da Exploração|Acesso aos Mercados|Regras Civis|Estímulo ao Crédito|13\.988/i},
  {m:/^Contabilidade Geral$/,s:/Ativo Diferido|\(Extinta\)|CPC 31|CPC 29|CPC 05|CPC 07|Alavancagem/i},
