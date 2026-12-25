@@ -566,7 +566,7 @@ async function lsAoAbrir(det){
     corpo.innerHTML='<div class="lupa-sub">Carregando o texto da lei…</div>';
     await Promise.all(leis.map(lsGarantirLei));
   }
-  if(leis.includes('Decreto 6.759/2009')&&typeof lfCarregar==='function')await lfCarregar();   // “Na prática” e avisos
+  if(leis.includes('Decreto 6.759/2009')&&typeof lfCarregar==='function')await lfCarregar('aduaneira');   // “Na prática” e avisos
   corpo.innerHTML=lsCorpoGrupo(g);
 }
 function lsMarcar(k,acao){
@@ -670,7 +670,7 @@ async function renderLeiSeca(semRecoleta){
     await lsCarregarTextos();await lsCarregarIndice();
     try{await lsColetar();}catch(e){console.warn('[QuestIA] lei seca:',e);lsGrupos=[];lsPorChave=new Map();}
   }
-  const abas=[['erros','Meus erros'],['filtrada','🎯 Aduaneira filtrada'],['textos','Textos das leis']];
+  const abas=[['erros','Meus erros'],['filtrada','🎯 Lei filtrada'],['textos','Textos das leis']];
   if(LSV.aba==='filtrada')await lfCarregar();   // js/lei-filtrada.js
   el.innerHTML=`<div class="ls-abas">${abas.map(([v,r])=>`<button class="ls-aba${LSV.aba===v?' on':''}" onclick="lsAba('${v}')">${r}</button>`).join('')}</div>`
     +(LSV.aba==='textos'?lsHtmlTextosView():LSV.aba==='filtrada'?lfHtml():lsHtmlErrosView());
